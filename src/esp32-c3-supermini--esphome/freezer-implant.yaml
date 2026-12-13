@@ -72,10 +72,6 @@ sensor:
       name: "Temperature"
     power_fail_temperature:
       name: "Power-failure temperature"
-    latency_median:
-      name: "Reply latency median"
-    latency_max:
-      name: "Reply latency max"
     crc_errors:
       name: "CRC errors"
     echo_mismatches:

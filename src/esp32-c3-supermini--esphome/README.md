@@ -107,7 +107,7 @@ refused. A refused or unconfirmed write logs a warning and re-publishes the free
 | `model` | text sensor (diag) | group `3C` records `01`-`03` | |
 | `phase` | text sensor (diag) | engine phase | `waiting`, `handshake`, `startup`, `running`; after 30 s in `waiting` with the freezer active the start-up reads begin without a hello (rejoin after a board restart) |
 | `restart` | button (diag) | ESPHome `restart` | reboots only the board; it rejoins about 30 s later (the freezer sends no new hello) |
-| `latency_median`, `latency_max` | sensor (diag), us | driver | over the last 64 answers; slot byte read -> TX FIFO filled |
+| `latency_median`, `latency_max` | sensor (diag), us | driver | opt-in, not in the shipped YAMLs (recorder noise); add them to a test YAML for bring-up. Over the last 64 answers; slot byte read -> TX FIFO filled |
 | `crc_errors` | sensor (diag) | engine | frames with a bad CRC |
 | `echo_mismatches` | sensor (diag) | driver | answers whose echo differed (transmit is switched off) |
 | `missed_slots` | sensor (diag) | driver | slot-02 windows not answered because the 600 us limit was reached |

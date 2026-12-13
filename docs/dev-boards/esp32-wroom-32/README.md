@@ -57,7 +57,8 @@ Module pin numbers per the WROOM-32 datasheet **[src]**, check against your modu
        ROM log and download mode (analyzer)
 - [ ] 3. BREAK RX: the driver reports BREAK events; note in which order the BREAK's `00` byte and the event arrive (the
        C3 sends the `00` first; the frame splitting handles both)
-- [ ] 4. Reply latency under Wi-Fi load (`latency_median/max`, analyzer on the bus): inside 250-600 us
+- [ ] 4. Reply latency under Wi-Fi load (analyzer on the bus): inside 250-600 us. The shipped YAMLs no longer list
+       `latency_median/max`: add both under `sensor: - platform: freezer_bus` in a test YAML first
 - [ ] 5. Forced echo mismatch (e.g. a second driver on the bench bus): the module stops driving the bus at once, `Bus
        transmit` turns off, after re-enabling it answers again
 - [ ] 6. Freezer with onboard Wi-Fi: its EN stays low through power-up, reset, flashing and normal operation (the
