@@ -68,7 +68,7 @@
 - [x] 4.3 Reply path: pre-built answer, timed start (default 420 µs, configurable 250–600 µs), skip and count when late.
 - [x] 4.4 Echo comparison during our own slot. Auto-disable TX on mismatch, with a reason.
 - [x] 4.5 Latency statistics (median and max over a window), bus-alive flag.
-- [ ] 4.6 Bench latency check under Wi-Fi load (API log streaming plus an OTA upload). If any answer is > 600 µs or missed
+- [x] 4.6 Bench latency check under Wi-Fi load (API log streaming plus an OTA upload). If any answer is > 600 µs or missed
   slots exceed 1 %, switch to the HAL ISR fallback (D4) and record the decision in `design.md`.
 
 ## 5. ESPHome component and entities
@@ -100,24 +100,24 @@
 
 ## 7. Bench test against the freezer emulator
 
-- [ ] 7.1 Board-doc checklist items 1, 4, 5 on our unit: port name, flash ID, LED pin, console. Record results in the board README.
-- [ ] 7.2 Wire per `WIRING.md`. Start the emulator, boot the implant: the handshake completes, the emulator logs the box as
+- [x] 7.1 Board-doc checklist items 1, 4, 5 on our unit: port name, flash ID, LED pin, console. Record results in the board README.
+- [x] 7.2 Wire per `WIRING.md`. Start the emulator, boot the implant: the handshake completes, the emulator logs the box as
   running, HA shows all entities.
-- [ ] 7.3 Logic 2 capture ≥ 60 s: every implant byte only in slot `02`, latency within 250–600 µs, valid CRCs
+- [x] 7.3 Logic 2 capture ≥ 60 s: every implant byte only in slot `02`, latency within 250–600 µs, valid CRCs
   (`protocol-decoding` `just slots`).
-- [ ] 7.4 From HA: SuperFrost on/off, party on/off, set-point −17/−16 and one value outside −18…−16. The emulator logs
+- [x] 7.4 From HA: SuperFrost on/off, party on/off, set-point −17/−16 and one value outside −18…−16. The emulator logs
   byte-identical frames, and the entities follow the read-back.
-- [ ] 7.5 Emulator console: `a 1`/`a 0` (door alarm), `t -20` (temperature), `p 0C 11 20 01` + `p 0C 12 40 00 C9` +
+- [x] 7.5 Emulator console: `a 1`/`a 0` (door alarm), `t -20` (temperature), `p 0C 11 20 01` + `p 0C 12 40 00 C9` +
   `e 00000100 08000000` (power failure). HA reflects each within the spec times.
-- [ ] 7.6 Recovery: emulator reset, `L 5000`, `L 30000`, and the emulator stopped for 5 min. The implant restarts start-up
+- [x] 7.6 Recovery: emulator reset, `L 5000`, `L 30000`, and the emulator stopped for 5 min. The implant restarts start-up
   each time without its own reset, and the entities go unknown and then come back.
-- [ ] 7.7 Safety: reset and re-flash the implant while attached. No low pulse from the implant on the analyzer. Switching
+- [x] 7.7 Safety: reset and re-flash the implant while attached. No low pulse from the implant on the analyzer. Switching
   Bus transmit off leaves slot `02` empty.
-- [ ] 7.8 1 h soak with HA connected: no resets, missed slots < 0.1 %, zero echo mismatches.
+- [x] 7.8 1 h soak with HA connected: no resets, missed slots < 0.1 %, zero echo mismatches.
 
 ## 8. Documentation follow-up
 
-- [ ] 8.1 `protocol-decoding/01-protocol.md` §4: point to the implant and record bench findings (answer latency, the
+- [x] 8.1 `protocol-decoding/01-protocol.md` §4: point to the implant and record bench findings (answer latency, the
   handshake being sufficient).
-- [ ] 8.2 `protocol-decoding/potential-next-steps.md`: tick the emulator bench and list the next step (real freezer with the box unplugged).
+- [x] 8.2 `protocol-decoding/potential-next-steps.md`: tick the emulator bench and list the next step (real freezer with the box unplugged).
 - [x] 8.3 Repo `README.md` layout table: add `src/esp32-c3-supermini--esphome/`.
