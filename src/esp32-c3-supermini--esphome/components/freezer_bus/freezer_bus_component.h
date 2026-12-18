@@ -101,6 +101,7 @@ class FreezerBusComponent : public Component {
 #endif
 #ifdef USE_SENSOR
   void set_temperature_sensor(sensor::Sensor *s) { this->s_temperature_ = s; }
+  void set_freezer_temperature_sensor(sensor::Sensor *s) { this->s_freezer_temperature_ = s; }
   void set_power_fail_temperature_sensor(sensor::Sensor *s) { this->s_pf_temperature_ = s; }
   void set_latency_median_sensor(sensor::Sensor *s) { this->s_lat_median_ = s; }
   void set_latency_max_sensor(sensor::Sensor *s) { this->s_lat_max_ = s; }
@@ -186,9 +187,10 @@ class FreezerBusComponent : public Component {
   Last<int> l_setpoint_sel_;  // degC, or SETPOINT_UNKNOWN
 #endif
 #ifdef USE_SENSOR
-  sensor::Sensor *s_temperature_{nullptr}, *s_pf_temperature_{nullptr}, *s_lat_median_{nullptr}, *s_lat_max_{nullptr},
-      *s_crc_{nullptr}, *s_echo_{nullptr}, *s_missed_{nullptr};
-  Last<float> l_temperature_, l_pf_temperature_, l_lat_median_, l_lat_max_, l_crc_, l_echo_, l_missed_;
+  sensor::Sensor *s_temperature_{nullptr}, *s_freezer_temperature_{nullptr}, *s_pf_temperature_{nullptr},
+      *s_lat_median_{nullptr}, *s_lat_max_{nullptr}, *s_crc_{nullptr}, *s_echo_{nullptr}, *s_missed_{nullptr};
+  Last<float> l_temperature_, l_freezer_temperature_, l_pf_temperature_, l_lat_median_, l_lat_max_, l_crc_, l_echo_,
+      l_missed_;
 #endif
 #ifdef USE_BINARY_SENSOR
   binary_sensor::BinarySensor *b_door_{nullptr}, *b_freezer_door_{nullptr}, *b_door_alarm_{nullptr}, *b_pf_alarm_{nullptr}, *b_connected_{nullptr};
