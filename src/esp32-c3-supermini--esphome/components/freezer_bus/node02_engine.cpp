@@ -322,7 +322,8 @@ void Engine::reset_session() {
   read_due_ = false;
   read_ever_ = false;
   Opt* all[] = {&st_.mode, &st_.party, &st_.setpoint, &st_.temperature,
-                &st_.door_open, &st_.door_alarm, &st_.power_fail_alarm, &st_.power_fail_temp};
+                &st_.door_open, &st_.refrigerator_door, &st_.freezer_door,
+                &st_.door_alarm, &st_.power_fail_alarm, &st_.power_fail_temp};
   for (Opt* o : all) set_opt(*o, false, 0);
 }
 
