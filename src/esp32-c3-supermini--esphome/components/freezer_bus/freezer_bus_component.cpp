@@ -114,6 +114,7 @@ void FreezerBusComponent::dump_config() {
 #endif
 #ifdef USE_BINARY_SENSOR
   LOG_BINARY_SENSOR("  ", "Door", this->b_door_);
+  LOG_BINARY_SENSOR("  ", "Freezer door", this->b_freezer_door_);
   LOG_BINARY_SENSOR("  ", "Door alarm", this->b_door_alarm_);
   LOG_BINARY_SENSOR("  ", "Power-failure alarm", this->b_pf_alarm_);
   LOG_BINARY_SENSOR("  ", "Bus connected", this->b_connected_);
