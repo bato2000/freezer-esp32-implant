@@ -110,6 +110,7 @@ class FreezerBusComponent : public Component {
 #endif
 #ifdef USE_BINARY_SENSOR
   void set_door_binary_sensor(binary_sensor::BinarySensor *s) { this->b_door_ = s; }
+  void set_freezer_door_binary_sensor(binary_sensor::BinarySensor *s) { this->b_freezer_door_ = s; }
   void set_door_alarm_binary_sensor(binary_sensor::BinarySensor *s) { this->b_door_alarm_ = s; }
   void set_power_fail_alarm_binary_sensor(binary_sensor::BinarySensor *s) { this->b_pf_alarm_ = s; }
   void set_bus_connected_binary_sensor(binary_sensor::BinarySensor *s) { this->b_connected_ = s; }
@@ -190,8 +191,8 @@ class FreezerBusComponent : public Component {
   Last<float> l_temperature_, l_pf_temperature_, l_lat_median_, l_lat_max_, l_crc_, l_echo_, l_missed_;
 #endif
 #ifdef USE_BINARY_SENSOR
-  binary_sensor::BinarySensor *b_door_{nullptr}, *b_door_alarm_{nullptr}, *b_pf_alarm_{nullptr}, *b_connected_{nullptr};
-  Last<int8_t> l_door_, l_door_alarm_, l_pf_alarm_, l_connected_;  // -1 = unknown
+  binary_sensor::BinarySensor *b_door_{nullptr}, *b_freezer_door_{nullptr}, *b_door_alarm_{nullptr}, *b_pf_alarm_{nullptr}, *b_connected_{nullptr};
+  Last<int8_t> l_door_, l_freezer_door_, l_door_alarm_, l_pf_alarm_, l_connected_;  // -1 = unknown
 #endif
 #ifdef USE_TEXT_SENSOR
   text_sensor::TextSensor *t_freezer_ver_{nullptr}, *t_node01_ver_{nullptr}, *t_model_{nullptr}, *t_phase_{nullptr};
