@@ -324,8 +324,12 @@ void FreezerBusComponent::log_changes_(const BusSnapshot &s, bool ok) {
   static const Item items[] = {
       {"mode (1 normal, 4 SuperFrost)", &n02::State::mode}, {"party", &n02::State::party},
       {"set-point", &n02::State::setpoint},                 {"temperature", &n02::State::temperature},
-      {"door open", &n02::State::door_open},                {"door alarm", &n02::State::door_alarm},
-      {"power-failure alarm", &n02::State::power_fail_alarm}, {"power-failure temperature", &n02::State::power_fail_temp},
+      {"door open", &n02::State::door_open},
+      {"refrigerator door", &n02::State::refrigerator_door},
+      {"freezer door", &n02::State::freezer_door},
+      {"door alarm", &n02::State::door_alarm},
+      {"power-failure alarm", &n02::State::power_fail_alarm},
+      {"power-failure temperature", &n02::State::power_fail_temp},
   };
   const bool was_ok = o.alive && o.phase == n02::Phase::Running;
   for (const Item &it : items) {
