@@ -137,18 +137,19 @@ void Engine::handle_frame(const lb::Msg& m) {
     }
   }
   if (m.src == NODE_FREEZER) {
-    // Status values belong to node 02 only when they arrive in its reply slot.
-    // Replies in slot 0x81 are addressed to node 01 and must never overwrite
-    // node 02's temperature/setpoint state (notably the -18 C value seen on
-    // the combi refrigerator captures).
-    if (m.slot == SLOT_REPLY && m.dst == SLOT_REPLY &&
-        m.svc == 0x13 && m.kind == lb::Kind::Values) apply_values(m);
+    // Status values are only for this emulator when the controller addresses node 02
+    // in reply slot 0x82. In particular, do not consume slot 0x81 replies for node 01.
+    if (m.slot == SLOT_REPLY && m.dst == SLOT_REPLY && m.svc == 0x13 && m.kind == lb::Kind::Values)
+      apply_values(m);
     else if (m.svc == 0x16) on_version(m);
     else if (m.svc == 0x24 && m.dst == lb::DST_BROADCAST && m.kind == lb::Kind::Values) on_event_block(m);
   } else if (m.src == NODE_0B && m.svc == 0x24 && m.kind == lb::Kind::Values) {
-    for (uint8_t i = 0; i < m.nrecs; i++) {  // node 0B's door push 14/04
+    for (uint8_t i = 0; i < m.nrecs; i++) {  // node 0B's refrigerator-door push 14/04
       const lb::Rec& r = m.recs[i];
-      if (r.grp == 0x14 && r.id == 0x04 && r.vlen) set_opt(st_.door_open, true, r.value[0] != 0);
+      if (r.grp == 0x14 && r.id == 0x04 && r.vlen) {
+        set_opt(st_.refrigerator_door, true, r.value[0] != 0);
+        set_opt(st_.door_open, true, r.value[0] != 0);  // legacy door entity = refrigerator door
+      }
     }
   } else if (m.src == NODE_01 && m.svc == 0x16) {
     on_version(m);
@@ -177,6 +178,9 @@ void Engine::on_event_block(const lb::Msg& m) {
   bool nz = false;
   for (uint8_t i = 0; i < m.nrecs; i++) {
     const lb::Rec& r = m.recs[i];
+    // On this combi, the controller's broadcast 14/04 event identifies the freezer door.
+    if (r.grp == 0x14 && r.id == 0x04 && r.vlen)
+      set_opt(st_.freezer_door, true, r.value[0] != 0);
     if (r.grp == 0x00 && r.id <= 0x03)
       for (uint8_t b = 0; b < r.vlen; b++) if (r.value[b]) nz = true;
   }
