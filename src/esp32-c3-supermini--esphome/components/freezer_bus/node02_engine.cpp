@@ -20,6 +20,7 @@ constexpr uint64_t ms_to_us(uint32_t ms) { return (uint64_t)ms * 1000u; }
 constexpr uint8_t STATUS_LIST[][3] = {
     {0x0C, 0x00, 0x20}, {0x08, 0x02, 0x20}, {0x0C, 0x06, 0x40}, {0x0C, 0x09, 0x20},
     {0x0C, 0x11, 0x20}, {0x0C, 0x12, 0x40}, {0x0C, 0x14, 0x40}, {0x0C, 0x31, 0x20},
+    {0x14, 0x04, 0x20},
 };
 constexpr size_t STATUS_COUNT = sizeof STATUS_LIST / sizeof STATUS_LIST[0];
 
@@ -213,6 +214,8 @@ bool Engine::apply_param(const lb::Rec& r) {
     }
   } else if (r.grp == 0x08 && r.id == 0x02) {
     o = &st_.party; kind = Bool;
+  } else if (r.grp == 0x14 && r.id == 0x04) {
+    o = &st_.freezer_door; kind = Bool;
   }
   if (!o) return false;
   if (r.flag == 0x00 || r.vlen == 0) { set_opt(*o, false, 0); return true; }  // "not available"
