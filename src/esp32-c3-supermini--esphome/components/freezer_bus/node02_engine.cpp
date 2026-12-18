@@ -138,12 +138,25 @@ void Engine::handle_frame(const lb::Msg& m) {
     }
   }
   if (m.src == NODE_FREEZER) {
-    // Status values are only for this emulator when the controller addresses node 02
-    // in reply slot 0x82. In particular, do not consume slot 0x81 replies for node 01.
-    if (m.slot == SLOT_REPLY && m.dst == SLOT_REPLY && m.svc == 0x13 && m.kind == lb::Kind::Values)
+    // Slot 0x81: temperature reported for node 01 (freezer).
+    // Only consume register 0C/14; never apply the rest of these values to node 02.
+    if (m.slot == 0x81 && m.dst == 0x81 && m.svc == 0x13 && m.kind == lb::Kind::Values) {
+      for (uint8_t i = 0; i < m.nrecs; i++) {
+        const lb::Rec& r = m.recs[i];
+        if (r.grp == 0x0C && r.id == 0x14 && r.vlen) {
+          const int8_t temperature = static_cast<int8_t>(r.value[r.vlen - 1]);
+          set_opt(st_.freezer_temperature, true, temperature);
+        }
+      }
+    }
+    // Slot 0x82: temperature and status values for node 02 (refrigerator).
+    else if (m.slot == SLOT_REPLY && m.dst == SLOT_REPLY && m.svc == 0x13 &&
+             m.kind == lb::Kind::Values) {
       apply_values(m);
+    }
     else if (m.svc == 0x16) on_version(m);
-    else if (m.svc == 0x24 && m.dst == lb::DST_BROADCAST && m.kind == lb::Kind::Values) on_event_block(m);
+    else if (m.svc == 0x24 && m.dst == lb::DST_BROADCAST && m.kind == lb::Kind::Values)
+      on_event_block(m);
   } else if (m.src == NODE_0B && m.svc == 0x24 && m.kind == lb::Kind::Values) {
     for (uint8_t i = 0; i < m.nrecs; i++) {  // node 0B's refrigerator-door push 14/04
       const lb::Rec& r = m.recs[i];
@@ -325,6 +338,7 @@ void Engine::reset_session() {
   read_due_ = false;
   read_ever_ = false;
   Opt* all[] = {&st_.mode, &st_.party, &st_.setpoint, &st_.temperature,
+                &st_.freezer_temperature,
                 &st_.door_open, &st_.refrigerator_door, &st_.freezer_door,
                 &st_.door_alarm, &st_.power_fail_alarm, &st_.power_fail_temp};
   for (Opt* o : all) set_opt(*o, false, 0);
