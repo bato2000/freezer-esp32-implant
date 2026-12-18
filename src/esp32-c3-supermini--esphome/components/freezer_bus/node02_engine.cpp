@@ -137,7 +137,12 @@ void Engine::handle_frame(const lb::Msg& m) {
     }
   }
   if (m.src == NODE_FREEZER) {
-    if (m.svc == 0x13 && m.kind == lb::Kind::Values) apply_values(m);
+    // Status values belong to node 02 only when they arrive in its reply slot.
+    // Replies in slot 0x81 are addressed to node 01 and must never overwrite
+    // node 02's temperature/setpoint state (notably the -18 C value seen on
+    // the combi refrigerator captures).
+    if (m.slot == SLOT_REPLY && m.dst == SLOT_REPLY &&
+        m.svc == 0x13 && m.kind == lb::Kind::Values) apply_values(m);
     else if (m.svc == 0x16) on_version(m);
     else if (m.svc == 0x24 && m.dst == lb::DST_BROADCAST && m.kind == lb::Kind::Values) on_event_block(m);
   } else if (m.src == NODE_0B && m.svc == 0x24 && m.kind == lb::Kind::Values) {
