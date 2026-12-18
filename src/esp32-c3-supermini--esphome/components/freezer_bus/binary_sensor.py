@@ -10,12 +10,14 @@ from esphome.const import (
 from . import CONF_FREEZER_BUS_ID, FREEZER_BUS_CHILD_SCHEMA
 
 CONF_DOOR = "door"
+CONF_FREEZER_DOOR = "freezer_door"
 CONF_DOOR_ALARM = "door_alarm"
 CONF_POWER_FAIL_ALARM = "power_fail_alarm"
 CONF_BUS_CONNECTED = "bus_connected"
 
 SENSORS = {
     CONF_DOOR: binary_sensor.binary_sensor_schema(device_class=DEVICE_CLASS_DOOR),
+    CONF_FREEZER_DOOR: binary_sensor.binary_sensor_schema(device_class=DEVICE_CLASS_DOOR),
     CONF_DOOR_ALARM: binary_sensor.binary_sensor_schema(
         device_class=DEVICE_CLASS_PROBLEM, icon="mdi:door-open"
     ),
