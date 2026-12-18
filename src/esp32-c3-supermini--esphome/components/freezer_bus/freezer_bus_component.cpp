@@ -105,6 +105,7 @@ void FreezerBusComponent::dump_config() {
 #endif
 #ifdef USE_SENSOR
   LOG_SENSOR("  ", "Temperature", this->s_temperature_);
+  LOG_SENSOR("  ", "Freezer temperature", this->s_freezer_temperature_);
   LOG_SENSOR("  ", "Power-failure temperature", this->s_pf_temperature_);
   LOG_SENSOR("  ", "Latency median", this->s_lat_median_);
   LOG_SENSOR("  ", "Latency max", this->s_lat_max_);
@@ -324,6 +325,7 @@ void FreezerBusComponent::log_changes_(const BusSnapshot &s, bool ok) {
   static const Item items[] = {
       {"mode (1 normal, 4 SuperFrost)", &n02::State::mode}, {"party", &n02::State::party},
       {"set-point", &n02::State::setpoint},                 {"temperature", &n02::State::temperature},
+      {"freezer temperature", &n02::State::freezer_temperature},
       {"door open", &n02::State::door_open},
       {"refrigerator door", &n02::State::refrigerator_door},
       {"freezer door", &n02::State::freezer_door},
@@ -388,6 +390,8 @@ void FreezerBusComponent::publish_(const BusSnapshot &s, bool force) {
 #ifdef USE_SENSOR
   auto opt = [&](const n02::Opt &o) { return (ok && o.known) ? (float) o.v : NAN; };
   put_sensor(this->s_temperature_, opt(st.temperature), force, this->l_temperature_.valid, this->l_temperature_.v);
+  put_sensor(this->s_freezer_temperature_, opt(st.freezer_temperature), force,
+             this->l_freezer_temperature_.valid, this->l_freezer_temperature_.v);
   put_sensor(this->s_pf_temperature_, opt(st.power_fail_temp), force, this->l_pf_temperature_.valid,
              this->l_pf_temperature_.v);
   put_sensor(this->s_lat_median_, s.lat_n ? (float) s.lat_median_us : NAN, force, this->l_lat_median_.valid,
