@@ -78,8 +78,9 @@ struct State {
   Opt mode;               // 0C/00 raw: 1 normal, 4 SuperFrost
   Opt party;              // 08/02: 1 on, 0 off
   Opt setpoint;           // 0C/06 degC
-  Opt temperature;        // 0C/14 degC from node-02 reply slot 0x82 only
-  Opt door_open;          // legacy alias for refrigerator door
+  Opt temperature;         // 0C/14 degC from node-02 reply slot 0x82 (refrigerator)
+  Opt freezer_temperature; // 0C/14 degC from node-01 reply slot 0x81 (freezer)
+  Opt door_open;           // legacy alias for refrigerator door
   Opt refrigerator_door;  // node 0B push 14/04
   Opt freezer_door;       // controller broadcast event 14/04
   Opt door_alarm;         // 0C/09: 1 active
