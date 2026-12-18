@@ -12,6 +12,7 @@ from esphome.const import (
 from . import CONF_FREEZER_BUS_ID, FREEZER_BUS_CHILD_SCHEMA
 
 CONF_TEMPERATURE = "temperature"
+CONF_FREEZER_TEMPERATURE = "freezer_temperature"
 CONF_POWER_FAIL_TEMPERATURE = "power_fail_temperature"
 CONF_LATENCY_MEDIAN = "latency_median"
 CONF_LATENCY_MAX = "latency_max"
@@ -53,6 +54,7 @@ def _counter():
 
 SENSORS = {
     CONF_TEMPERATURE: _temp("mdi:thermometer"),
+    CONF_FREEZER_TEMPERATURE: _temp("mdi:thermometer"),
     CONF_POWER_FAIL_TEMPERATURE: _temp("mdi:thermometer-alert"),
     CONF_LATENCY_MEDIAN: _latency(),
     CONF_LATENCY_MAX: _latency(),
