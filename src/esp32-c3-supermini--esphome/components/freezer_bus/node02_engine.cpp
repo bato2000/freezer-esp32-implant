@@ -143,7 +143,7 @@ void Engine::handle_frame(const lb::Msg& m) {
     if (m.slot == 0x81 && m.dst == 0x81 && m.svc == 0x13 && m.kind == lb::Kind::Values) {
       for (uint8_t i = 0; i < m.nrecs; i++) {
         const lb::Rec& r = m.recs[i];
-        if (r.grp == 0x0C && r.id == 0x14 && r.vlen) {
+        if (r.grp == 0x0C && r.id == 0x14 && r.flag == 0x41 && r.vlen) {
           ESP_LOGD("freezer", "FREEZER 0C/14: flag=%02X vlen=%u bytes=%02X %02X",
           r.flag, r.vlen,
           r.vlen > 0 ? r.value[0] : 0,
