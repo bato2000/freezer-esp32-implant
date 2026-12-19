@@ -144,6 +144,10 @@ void Engine::handle_frame(const lb::Msg& m) {
       for (uint8_t i = 0; i < m.nrecs; i++) {
         const lb::Rec& r = m.recs[i];
         if (r.grp == 0x0C && r.id == 0x14 && r.vlen) {
+          ESP_LOGD(TAG, "FREEZER 0C/14: flag=%02X vlen=%u bytes=%02X %02X",
+          r.flag, r.vlen,
+          r.vlen > 0 ? r.value[0] : 0,
+          r.vlen > 1 ? r.value[1] : 0);
           const int8_t temperature = static_cast<int8_t>(r.value[r.vlen - 1]);
           set_opt(st_.freezer_temperature, true, temperature);
         }
