@@ -24,6 +24,34 @@ constexpr uint8_t STATUS_LIST[][3] = {
 };
 constexpr size_t STATUS_COUNT = sizeof STATUS_LIST / sizeof STATUS_LIST[0];
 
+#ifdef FREEZER_PROBE
+// Diagnostic sweep (build with -DFREEZER_PROBE): read-only requests for every id of groups 0C and 0D, 20 ids per
+// request, sent only in otherwise idle slots. The freezer answers unknown ids with flag 00; every other answer shows up
+// in the per-frame DEBUG log, so a register can be found by its value.
+constexpr size_t PROBE_CHUNK = 20;
+constexpr uint8_t PROBE_PAGES_PER_GROUP = (256 + PROBE_CHUNK - 1) / PROBE_CHUNK;  // 13
+constexpr uint8_t PROBE_PAGES = 2 * PROBE_PAGES_PER_GROUP;
+constexpr uint32_t PROBE_PERIOD_MS = 2000;
+
+bool probe_known(uint8_t grp, uint8_t id) {
+  for (size_t i = 0; i < STATUS_COUNT; i++)
+    if (STATUS_LIST[i][0] == grp && STATUS_LIST[i][1] == id) return true;
+  return false;
+}
+
+size_t probe_page(uint8_t page, uint8_t (*recs)[3]) {
+  const uint8_t grp = page < PROBE_PAGES_PER_GROUP ? 0x0C : 0x0D;
+  const unsigned first = (unsigned)(page % PROBE_PAGES_PER_GROUP) * PROBE_CHUNK;
+  size_t n = 0;
+  for (unsigned id = first; id < first + PROBE_CHUNK && id <= 0xFF; id++) {
+    if (probe_known(grp, (uint8_t)id)) continue;
+    recs[n][0] = grp; recs[n][1] = (uint8_t)id; recs[n][2] = 0x40;
+    n++;
+  }
+  return n;
+}
+#endif
+
 // The box's paged 3C identity requests (03-bootup.md, captured at 8.1 s, 17.5 s, 18.6 s, 19.2 s). Flag 80 = text chunk.
 // Page 0: 3C/00 (20) + 01..09 + 0D..12; page 1: 0A..0C; page 2: 13..24; page 3: 25..2A. Replies stay below 128 bytes.
 constexpr uint8_t IDENT_PAGES = 4;
@@ -145,11 +173,6 @@ void Engine::handle_frame(const lb::Msg& m) {
         const lb::Rec& r = m.recs[i];
         if (r.grp == 0x0C && r.id == 0x14 && r.vlen &&
             (r.flag == 0x40 || r.flag == 0x41)) {
-          ESP_LOGD("freezer", "FREEZER 0C/14: flag=%02X vlen=%u bytes=%02X %02X",
-                   r.flag, r.vlen,
-                   r.value[0],
-                   r.vlen > 1 ? r.value[1] : 0);
-
           const int8_t temperature = static_cast<int8_t>(r.value[r.vlen - 1]);
 
           set_opt(st_.freezer_temperature, true, temperature);
@@ -554,6 +577,17 @@ size_t Engine::build_answer() {
     if ((read_due_ || periodic) && status_read()) return ans_len_;
   }
 
+#ifdef FREEZER_PROBE
+  if (phase_ == Phase::Running && await_ == Await::None && now_ - last_probe_ >= ms_to_us(PROBE_PERIOD_MS)) {
+    uint8_t precs[PROBE_CHUNK][3];
+    size_t rn = probe_page(probe_page_, precs);
+    if (rn) {
+      n = lb::build_read_request(precs, rn, o, cap);
+      if (n) { inflight_ = Inflight::Probe; return ans_len_ = n; }
+    }
+  }
+#endif
+
   n = lb::build_idle(o, cap);
   inflight_ = Inflight::Idle;
   return ans_len_ = n;
@@ -627,6 +661,12 @@ void Engine::commit() {
       if (phase_ == Phase::Startup && su_step_ == SU_STATUS) su_sent_ = true;
       if (confirm_.active && (confirm_.event_seen || confirm_.fallback)) confirm_.read_sent = true;
       break;
+#ifdef FREEZER_PROBE
+    case Inflight::Probe:
+      last_probe_ = now_;
+      probe_page_ = (uint8_t)((probe_page_ + 1) % PROBE_PAGES);
+      break;
+#endif
     case Inflight::NetState:
       cnt_.net_writes++;
       if (net_step_ == N_STATE3) net_step_ = N_TEXT;

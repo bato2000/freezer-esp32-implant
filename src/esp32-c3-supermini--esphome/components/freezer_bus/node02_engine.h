@@ -152,7 +152,7 @@ class Engine {
   uint64_t now_us() const { return now_; }
 
  private:
-  enum class Inflight : uint8_t { None, Hello, Ack, Table, UserWrite, Version, Node01, Ident, Status, NetState, NetText, NetMac, Idle };
+  enum class Inflight : uint8_t { None, Hello, Ack, Table, UserWrite, Version, Node01, Ident, Status, NetState, NetText, NetMac, Probe, Idle };
   enum class Await : uint8_t { None, Version, Ident, Status };
   enum class Hq : uint8_t { Hello, Ack, Table };
   enum : uint8_t { SU_VER, SU_N01, SU_ID0, SU_ID1, SU_ID2, SU_ID3, SU_STATUS, SU_END };
@@ -240,6 +240,8 @@ class Engine {
   // status reads
   bool read_due_ = false;
   uint64_t last_read_sent_ = 0;
+  uint64_t last_probe_ = 0;   // FREEZER_PROBE: time of the last probe read
+  uint8_t probe_page_ = 0;    // FREEZER_PROBE: next page of the register sweep
   bool read_ever_ = false;
 
   // user writes
