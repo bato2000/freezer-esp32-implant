@@ -152,11 +152,7 @@ void Engine::handle_frame(const lb::Msg& m) {
 
           const int8_t temperature = static_cast<int8_t>(r.value[r.vlen - 1]);
 
-          if (r.flag == 0x40) {
-            set_opt(st_.temperature, true, temperature);
-          } else {
-            set_opt(st_.freezer_temperature, true, temperature);
-          }
+          set_opt(st_.freezer_temperature, true, temperature);
         }
       }
     }
