@@ -20,18 +20,21 @@ constexpr uint64_t ms_to_us(uint32_t ms) { return (uint64_t)ms * 1000u; }
 constexpr uint8_t STATUS_LIST[][3] = {
     {0x0C, 0x00, 0x20}, {0x08, 0x02, 0x20}, {0x0C, 0x06, 0x40}, {0x0C, 0x09, 0x20},
     {0x0C, 0x11, 0x20}, {0x0C, 0x12, 0x40}, {0x0C, 0x14, 0x40}, {0x0C, 0x31, 0x20},
-    {0x0C, 0x07, 0x40}, {0x14, 0x04, 0x20},
 };
 constexpr size_t STATUS_COUNT = sizeof STATUS_LIST / sizeof STATUS_LIST[0];
 
 #ifdef FREEZER_PROBE
-// Diagnostic sweep (build with -DFREEZER_PROBE): read-only requests for every id of groups 0C and 0D, 20 ids per
-// request, sent only in otherwise idle slots. The freezer answers unknown ids with flag 00; every other answer shows up
-// in the per-frame DEBUG log, so a register can be found by its value.
+// Diagnostic sweep (build with -DFREEZER_PROBE): read-only requests for every id 00..FF of the groups below, 20 ids
+// per request, sent only in otherwise idle slots. The freezer answers unknown ids with flag 00; every other answer shows
+// up in the per-frame DEBUG log, so a register can be found by its value. Groups 0C (done), 3C (identification) and
+// 48/4C (network) are left out.
 constexpr size_t PROBE_CHUNK = 20;
+constexpr uint8_t PROBE_GROUPS[] = {0x08, 0x04, 0x00, 0x10, 0x14, 0x18, 0x1C, 0x20, 0x24, 0x28,
+                                    0x2C, 0x30, 0x34, 0x38, 0x40, 0x44, 0x50, 0x54, 0x58, 0x5C,
+                                    0x60, 0x64, 0x68, 0x6C, 0x70, 0x74, 0x78, 0x7C};
 constexpr uint8_t PROBE_PAGES_PER_GROUP = (256 + PROBE_CHUNK - 1) / PROBE_CHUNK;  // 13
-constexpr uint8_t PROBE_PAGES = 2 * PROBE_PAGES_PER_GROUP;
-constexpr uint32_t PROBE_PERIOD_MS = 2000;
+constexpr uint16_t PROBE_PAGES = (uint16_t)sizeof PROBE_GROUPS * PROBE_PAGES_PER_GROUP;
+constexpr uint32_t PROBE_PERIOD_MS = 600;
 
 bool probe_known(uint8_t grp, uint8_t id) {
   for (size_t i = 0; i < STATUS_COUNT; i++)
@@ -39,8 +42,8 @@ bool probe_known(uint8_t grp, uint8_t id) {
   return false;
 }
 
-size_t probe_page(uint8_t page, uint8_t (*recs)[3]) {
-  const uint8_t grp = page < PROBE_PAGES_PER_GROUP ? 0x0C : 0x0D;
+size_t probe_page(uint16_t page, uint8_t (*recs)[3]) {
+  const uint8_t grp = PROBE_GROUPS[page / PROBE_PAGES_PER_GROUP];
   const unsigned first = (unsigned)(page % PROBE_PAGES_PER_GROUP) * PROBE_CHUNK;
   size_t n = 0;
   for (unsigned id = first; id < first + PROBE_CHUNK && id <= 0xFF; id++) {
@@ -257,8 +260,6 @@ bool Engine::apply_param(const lb::Rec& r) {
     }
   } else if (r.grp == 0x08 && r.id == 0x02) {
     o = &st_.party; kind = Bool;
-  } else if (r.grp == 0x14 && r.id == 0x04) {
-    o = &st_.freezer_door; kind = Bool;
   }
   if (!o) return false;
   if (r.flag == 0x00 || r.vlen == 0) { set_opt(*o, false, 0); return true; }  // "not available"
@@ -664,7 +665,7 @@ void Engine::commit() {
 #ifdef FREEZER_PROBE
     case Inflight::Probe:
       last_probe_ = now_;
-      probe_page_ = (uint8_t)((probe_page_ + 1) % PROBE_PAGES);
+      probe_page_ = (uint16_t)((probe_page_ + 1) % PROBE_PAGES);
       break;
 #endif
     case Inflight::NetState:

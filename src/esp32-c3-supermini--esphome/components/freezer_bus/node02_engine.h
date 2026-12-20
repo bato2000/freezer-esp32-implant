@@ -241,7 +241,7 @@ class Engine {
   bool read_due_ = false;
   uint64_t last_read_sent_ = 0;
   uint64_t last_probe_ = 0;   // FREEZER_PROBE: time of the last probe read
-  uint8_t probe_page_ = 0;    // FREEZER_PROBE: next page of the register sweep
+  uint16_t probe_page_ = 0;   // FREEZER_PROBE: next page of the register sweep
   bool read_ever_ = false;
 
   // user writes
