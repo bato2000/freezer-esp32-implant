@@ -85,6 +85,7 @@ struct State {
   Opt refrigerator_door;  // node 0B push 14/04
   Opt freezer_door;       // controller broadcast event 14/04
   Opt door_alarm;         // 0C/09: 1 active
+  Opt freezer_door_alarm; // 0C/09 flag 21 (freezer compartment): 1 active (raised ~60 s after the freezer door opens)
   Opt power_fail_alarm;   // 0C/11: 1 active
   Opt power_fail_temp;    // 0C/12 degC
   // Strings; an empty string = unknown. Identification is group 3C text records, 4 bytes each, NUL dropped.

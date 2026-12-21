@@ -330,6 +330,7 @@ void FreezerBusComponent::log_changes_(const BusSnapshot &s, bool ok) {
       {"refrigerator door", &n02::State::refrigerator_door},
       {"freezer door", &n02::State::freezer_door},
       {"door alarm", &n02::State::door_alarm},
+      {"freezer door alarm", &n02::State::freezer_door_alarm},
       {"power-failure alarm", &n02::State::power_fail_alarm},
       {"power-failure temperature", &n02::State::power_fail_temp},
   };
@@ -406,7 +407,11 @@ void FreezerBusComponent::publish_(const BusSnapshot &s, bool force) {
   auto bopt = [&](const n02::Opt &o) { return (ok && o.known) ? (o.v != 0 ? 1 : 0) : -1; };
   put_binary(this->b_door_, bopt(st.refrigerator_door.known ? st.refrigerator_door : st.door_open), force, this->l_door_.valid, this->l_door_.v);
   put_binary(this->b_freezer_door_, bopt(st.freezer_door), force, this->l_freezer_door_.valid, this->l_freezer_door_.v);
-  put_binary(this->b_door_alarm_, bopt(st.door_alarm), force, this->l_door_alarm_.valid, this->l_door_alarm_.v);
+  // The door alarm of either compartment: the refrigerator one is 0C/09 flag 20, the freezer one flag 21.
+  const bool alarm_known = ok && (st.door_alarm.known || st.freezer_door_alarm.known);
+  const int alarm = alarm_known ? (((st.door_alarm.known && st.door_alarm.v != 0) ||
+                                    (st.freezer_door_alarm.known && st.freezer_door_alarm.v != 0)) ? 1 : 0) : -1;
+  put_binary(this->b_door_alarm_, alarm, force, this->l_door_alarm_.valid, this->l_door_alarm_.v);
   put_binary(this->b_pf_alarm_, bopt(st.power_fail_alarm), force, this->l_pf_alarm_.valid, this->l_pf_alarm_.v);
   put_binary(this->b_connected_, s.alive ? 1 : 0, force, this->l_connected_.valid, this->l_connected_.v);
 #endif

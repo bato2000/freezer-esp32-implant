@@ -26,7 +26,8 @@ constexpr size_t STATUS_COUNT = sizeof STATUS_LIST / sizeof STATUS_LIST[0];
 // Freezer compartment ("zone 1"): the panel reads the same registers with the request flag low bit set (0C/14 41 ...).
 // Reading them ourselves gives a value right after start-up; otherwise the freezer only reports when its temperature
 // changes (event broadcast -> panel read -> slot 0x81).
-constexpr uint8_t ZONE1_LIST[][3] = {{0x0C, 0x14, 0x41}, {0x0C, 0x06, 0x41}, {0x0C, 0x07, 0x41}, {0x0C, 0x2B, 0x41}};
+constexpr uint8_t ZONE1_LIST[][3] = {{0x0C, 0x14, 0x41}, {0x0C, 0x06, 0x41}, {0x0C, 0x07, 0x41}, {0x0C, 0x2B, 0x41},
+                                     {0x0C, 0x09, 0x21}};
 constexpr size_t ZONE1_COUNT = sizeof ZONE1_LIST / sizeof ZONE1_LIST[0];
 constexpr uint32_t ZONE1_PERIOD_MS = 10000;
 
@@ -191,6 +192,8 @@ void Engine::handle_frame(const lb::Msg& m) {
         if (r.grp == 0x0C && r.id == 0x14 && r.vlen &&
             (r.flag == 0x40 || r.flag == 0x41)) {
           set_opt(st_.freezer_temperature, true, tenths_of_degree(r));
+        } else if (r.grp == 0x0C && r.id == 0x09 && r.vlen && r.flag != 0x00) {
+          set_opt(st_.freezer_door_alarm, true, r.value[r.vlen - 1] != 0 ? 1 : 0);
         }
       }
     }
@@ -301,8 +304,12 @@ bool Engine::is_zone1_reply(const lb::Msg& m) {
 }
 
 void Engine::apply_zone1(const lb::Msg& m) {
-  const lb::Rec& r = m.recs[0];  // 0C/14: freezer temperature; "not available" keeps the last known value
-  if (r.flag != 0x00 && r.vlen) set_opt(st_.freezer_temperature, true, tenths_of_degree(r));
+  for (uint8_t i = 0; i < m.nrecs; i++) {  // "not available" keeps the last known value
+    const lb::Rec& r = m.recs[i];
+    if (r.flag == 0x00 || !r.vlen) continue;
+    if (r.id == 0x14) set_opt(st_.freezer_temperature, true, tenths_of_degree(r));
+    else if (r.id == 0x09) set_opt(st_.freezer_door_alarm, true, r.value[r.vlen - 1] != 0 ? 1 : 0);
+  }
   su_answered_ = true;
 }
 
@@ -401,7 +408,7 @@ void Engine::reset_session() {
   net_step_ = N_STATE3;
   read_due_ = false;
   read_ever_ = false;
-  Opt* all[] = {&st_.mode, &st_.party, &st_.setpoint, &st_.temperature, &st_.temperature_tenths,
+  Opt* all[] = {&st_.mode, &st_.party, &st_.setpoint, &st_.temperature, &st_.temperature_tenths, &st_.freezer_door_alarm,
                 &st_.freezer_temperature,
                 &st_.door_open, &st_.refrigerator_door, &st_.freezer_door,
                 &st_.door_alarm, &st_.power_fail_alarm, &st_.power_fail_temp};
