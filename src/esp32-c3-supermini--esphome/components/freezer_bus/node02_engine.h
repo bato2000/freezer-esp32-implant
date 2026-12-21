@@ -79,7 +79,7 @@ struct State {
   Opt party;              // 08/02: 1 on, 0 off
   Opt setpoint;           // 0C/06 degC
   Opt temperature;         // 0C/14 degC from node-02 reply slot 0x82 (refrigerator)
-  Opt freezer_temperature; // 0C/14 degC from node-01 reply slot 0x81 (freezer)
+  Opt freezer_temperature; // 0C/14 freezer compartment, tenths of a degC (slot 0x81 events or our own zone-1 read)
   Opt door_open;           // legacy alias for refrigerator door
   Opt refrigerator_door;  // node 0B push 14/04
   Opt freezer_door;       // controller broadcast event 14/04
@@ -152,7 +152,7 @@ class Engine {
   uint64_t now_us() const { return now_; }
 
  private:
-  enum class Inflight : uint8_t { None, Hello, Ack, Table, UserWrite, Version, Node01, Ident, Status, NetState, NetText, NetMac, Probe, Idle };
+  enum class Inflight : uint8_t { None, Hello, Ack, Table, UserWrite, Version, Node01, Ident, Status, NetState, NetText, NetMac, Probe, Zone1, Idle };
   enum class Await : uint8_t { None, Version, Ident, Status };
   enum class Hq : uint8_t { Hello, Ack, Table };
   enum : uint8_t { SU_VER, SU_N01, SU_ID0, SU_ID1, SU_ID2, SU_ID3, SU_STATUS, SU_END };
@@ -176,6 +176,8 @@ class Engine {
   void reset_session();
   bool apply_param(const lb::Rec& r);
   void apply_values(const lb::Msg& m);
+  bool is_zone1_reply(const lb::Msg& m);
+  void apply_zone1(const lb::Msg& m);
   void on_event_block(const lb::Msg& m);
   void on_version(const lb::Msg& m);
   void check_confirm(const lb::Rec& r);
@@ -240,6 +242,7 @@ class Engine {
   // status reads
   bool read_due_ = false;
   uint64_t last_read_sent_ = 0;
+  uint64_t last_zone1_ = 0;   // time of the last freezer-compartment read
   uint64_t last_probe_ = 0;   // FREEZER_PROBE: time of the last probe read
   uint16_t probe_page_ = 0;   // FREEZER_PROBE: next page of the register sweep
   bool read_ever_ = false;

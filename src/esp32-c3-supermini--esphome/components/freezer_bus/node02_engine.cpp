@@ -23,6 +23,20 @@ constexpr uint8_t STATUS_LIST[][3] = {
 };
 constexpr size_t STATUS_COUNT = sizeof STATUS_LIST / sizeof STATUS_LIST[0];
 
+// Freezer compartment ("zone 1"): the panel reads the same registers with the request flag low bit set (0C/14 41 ...).
+// Reading them ourselves gives a value right after start-up; otherwise the freezer only reports when its temperature
+// changes (event broadcast -> panel read -> slot 0x81).
+constexpr uint8_t ZONE1_LIST[][3] = {{0x0C, 0x14, 0x41}, {0x0C, 0x06, 0x41}, {0x0C, 0x07, 0x41}, {0x0C, 0x2B, 0x41}};
+constexpr size_t ZONE1_COUNT = sizeof ZONE1_LIST / sizeof ZONE1_LIST[0];
+constexpr uint32_t ZONE1_PERIOD_MS = 10000;
+
+// 2-byte temperature value (low byte = 1/256 degC, high byte = signed degC) in tenths of a degree, rounded.
+int32_t tenths_of_degree(const lb::Rec& r) {
+  if (r.vlen < 2) return (int32_t)(int8_t)r.value[r.vlen - 1] * 10;
+  const int32_t raw = (int16_t)((uint16_t)r.value[r.vlen - 1] << 8 | r.value[r.vlen - 2]);
+  return (raw * 10 + (raw >= 0 ? 128 : -128)) / 256;
+}
+
 #ifdef FREEZER_PROBE
 // Diagnostic sweep (build with -DFREEZER_PROBE): read-only requests for every id 00..FF of the groups below, 20 ids
 // per request, sent only in otherwise idle slots. The freezer answers unknown ids with flag 00; every other answer shows
@@ -176,16 +190,15 @@ void Engine::handle_frame(const lb::Msg& m) {
         const lb::Rec& r = m.recs[i];
         if (r.grp == 0x0C && r.id == 0x14 && r.vlen &&
             (r.flag == 0x40 || r.flag == 0x41)) {
-          const int8_t temperature = static_cast<int8_t>(r.value[r.vlen - 1]);
-
-          set_opt(st_.freezer_temperature, true, temperature);
+          set_opt(st_.freezer_temperature, true, tenths_of_degree(r));
         }
       }
     }
     // Slot 0x82: temperature and status values for node 02 (refrigerator).
     else if (m.slot == SLOT_REPLY && m.dst == SLOT_REPLY && m.svc == 0x13 &&
              m.kind == lb::Kind::Values) {
-      apply_values(m);
+      if (is_zone1_reply(m)) apply_zone1(m);
+      else apply_values(m);
     }
     else if (m.svc == 0x16) on_version(m);
     else if (m.svc == 0x24 && m.dst == lb::DST_BROADCAST && m.kind == lb::Kind::Values)
@@ -271,6 +284,21 @@ bool Engine::apply_param(const lb::Rec& r) {
   }
   set_opt(*o, true, v);
   return true;
+}
+
+// The answer to our zone-1 read has the shape of that request (same ids in the same order); the status answer starts
+// with 0C/00, so the two cannot be confused.
+bool Engine::is_zone1_reply(const lb::Msg& m) {
+  if (m.nrecs != ZONE1_COUNT) return false;
+  for (size_t i = 0; i < ZONE1_COUNT; i++)
+    if (m.recs[i].grp != ZONE1_LIST[i][0] || m.recs[i].id != ZONE1_LIST[i][1]) return false;
+  return true;
+}
+
+void Engine::apply_zone1(const lb::Msg& m) {
+  const lb::Rec& r = m.recs[0];  // 0C/14: freezer temperature; "not available" keeps the last known value
+  if (r.flag != 0x00 && r.vlen) set_opt(st_.freezer_temperature, true, tenths_of_degree(r));
+  su_answered_ = true;
 }
 
 void Engine::apply_values(const lb::Msg& m) {
@@ -578,6 +606,12 @@ size_t Engine::build_answer() {
     if ((read_due_ || periodic) && status_read()) return ans_len_;
   }
 
+  if (phase_ == Phase::Running && await_ == Await::None && !confirm_.active &&
+      now_ - last_zone1_ >= ms_to_us(ZONE1_PERIOD_MS)) {
+    n = lb::build_read_request(ZONE1_LIST, ZONE1_COUNT, o, cap);
+    if (n) { inflight_ = Inflight::Zone1; return ans_len_ = n; }
+  }
+
 #ifdef FREEZER_PROBE
   if (phase_ == Phase::Running && await_ == Await::None && now_ - last_probe_ >= ms_to_us(PROBE_PERIOD_MS)) {
     uint8_t precs[PROBE_CHUNK][3];
@@ -668,6 +702,9 @@ void Engine::commit() {
       probe_page_ = (uint16_t)((probe_page_ + 1) % PROBE_PAGES);
       break;
 #endif
+    case Inflight::Zone1:
+      last_zone1_ = now_;
+      break;
     case Inflight::NetState:
       cnt_.net_writes++;
       if (net_step_ == N_STATE3) net_step_ = N_TEXT;

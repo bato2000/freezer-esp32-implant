@@ -23,10 +23,10 @@ CONF_MISSED_SLOTS = "missed_slots"
 UNIT_MICROSECOND = "µs"
 
 
-def _temp(icon):
+def _temp(icon, decimals=0):
     return sensor.sensor_schema(
         unit_of_measurement=UNIT_CELSIUS,
-        accuracy_decimals=0,
+        accuracy_decimals=decimals,
         device_class=DEVICE_CLASS_TEMPERATURE,
         state_class=STATE_CLASS_MEASUREMENT,
         icon=icon,
@@ -54,7 +54,7 @@ def _counter():
 
 SENSORS = {
     CONF_TEMPERATURE: _temp("mdi:thermometer"),
-    CONF_FREEZER_TEMPERATURE: _temp("mdi:thermometer"),
+    CONF_FREEZER_TEMPERATURE: _temp("mdi:thermometer", 1),
     CONF_POWER_FAIL_TEMPERATURE: _temp("mdi:thermometer-alert"),
     CONF_LATENCY_MEDIAN: _latency(),
     CONF_LATENCY_MAX: _latency(),

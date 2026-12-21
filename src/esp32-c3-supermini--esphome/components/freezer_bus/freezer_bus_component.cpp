@@ -390,7 +390,7 @@ void FreezerBusComponent::publish_(const BusSnapshot &s, bool force) {
 #ifdef USE_SENSOR
   auto opt = [&](const n02::Opt &o) { return (ok && o.known) ? (float) o.v : NAN; };
   put_sensor(this->s_temperature_, opt(st.temperature), force, this->l_temperature_.valid, this->l_temperature_.v);
-  put_sensor(this->s_freezer_temperature_, opt(st.freezer_temperature), force,
+  put_sensor(this->s_freezer_temperature_, (ok && st.freezer_temperature.known) ? st.freezer_temperature.v / 10.0f : NAN, force,
              this->l_freezer_temperature_.valid, this->l_freezer_temperature_.v);
   put_sensor(this->s_pf_temperature_, opt(st.power_fail_temp), force, this->l_pf_temperature_.valid,
              this->l_pf_temperature_.v);
