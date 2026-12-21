@@ -275,7 +275,11 @@ bool Engine::apply_param(const lb::Rec& r) {
     o = &st_.party; kind = Bool;
   }
   if (!o) return false;
-  if (r.flag == 0x00 || r.vlen == 0) { set_opt(*o, false, 0); return true; }  // "not available"
+  if (r.flag == 0x00 || r.vlen == 0) {  // "not available"
+    set_opt(*o, false, 0);
+    if (o == &st_.temperature) set_opt(st_.temperature_tenths, false, 0);
+    return true;
+  }
   int32_t v;
   switch (kind) {
     case Bool: v = r.value[r.vlen - 1] != 0 ? 1 : 0; break;
@@ -283,6 +287,7 @@ bool Engine::apply_param(const lb::Rec& r) {
     default: v = r.value[r.vlen - 1]; break;
   }
   set_opt(*o, true, v);
+  if (o == &st_.temperature) set_opt(st_.temperature_tenths, true, tenths_of_degree(r));
   return true;
 }
 
@@ -396,7 +401,7 @@ void Engine::reset_session() {
   net_step_ = N_STATE3;
   read_due_ = false;
   read_ever_ = false;
-  Opt* all[] = {&st_.mode, &st_.party, &st_.setpoint, &st_.temperature,
+  Opt* all[] = {&st_.mode, &st_.party, &st_.setpoint, &st_.temperature, &st_.temperature_tenths,
                 &st_.freezer_temperature,
                 &st_.door_open, &st_.refrigerator_door, &st_.freezer_door,
                 &st_.door_alarm, &st_.power_fail_alarm, &st_.power_fail_temp};

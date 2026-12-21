@@ -79,6 +79,7 @@ struct State {
   Opt party;              // 08/02: 1 on, 0 off
   Opt setpoint;           // 0C/06 degC
   Opt temperature;         // 0C/14 degC from node-02 reply slot 0x82 (refrigerator)
+  Opt temperature_tenths;  // 0C/14 refrigerator, tenths of a degC (same value as `temperature`, with the fraction)
   Opt freezer_temperature; // 0C/14 freezer compartment, tenths of a degC (slot 0x81 events or our own zone-1 read)
   Opt door_open;           // legacy alias for refrigerator door
   Opt refrigerator_door;  // node 0B push 14/04

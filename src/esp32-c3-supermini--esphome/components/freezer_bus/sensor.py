@@ -53,7 +53,7 @@ def _counter():
 
 
 SENSORS = {
-    CONF_TEMPERATURE: _temp("mdi:thermometer"),
+    CONF_TEMPERATURE: _temp("mdi:thermometer", 1),
     CONF_FREEZER_TEMPERATURE: _temp("mdi:thermometer", 1),
     CONF_POWER_FAIL_TEMPERATURE: _temp("mdi:thermometer-alert"),
     CONF_LATENCY_MEDIAN: _latency(),
