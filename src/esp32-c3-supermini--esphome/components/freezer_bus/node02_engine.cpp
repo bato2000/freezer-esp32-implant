@@ -193,7 +193,8 @@ void Engine::handle_frame(const lb::Msg& m) {
             (r.flag == 0x40 || r.flag == 0x41)) {
           set_opt(st_.freezer_temperature, true, tenths_of_degree(r));
         } else if (r.grp == 0x0C && r.id == 0x09 && r.vlen && r.flag != 0x00) {
-          set_opt(st_.freezer_door_alarm, true, r.value[r.vlen - 1] != 0 ? 1 : 0);
+          // The panel asks for both compartments: flag 21 = freezer, flag 20 = refrigerator.
+          set_opt((r.flag & 0x01) ? st_.freezer_door_alarm : st_.door_alarm, true, r.value[r.vlen - 1] != 0 ? 1 : 0);
         }
       }
     }
