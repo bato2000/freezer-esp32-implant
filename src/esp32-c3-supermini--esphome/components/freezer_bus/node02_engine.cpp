@@ -189,8 +189,7 @@ void Engine::handle_frame(const lb::Msg& m) {
     if (m.slot == 0x81 && m.dst == 0x81 && m.svc == 0x13 && m.kind == lb::Kind::Values) {
       for (uint8_t i = 0; i < m.nrecs; i++) {
         const lb::Rec& r = m.recs[i];
-        if (r.grp == 0x0C && r.id == 0x14 && r.vlen &&
-            (r.flag == 0x40 || r.flag == 0x41)) {
+        if (r.grp == 0x0C && r.id == 0x14 && r.vlen && r.flag == 0x41) {  // flag 40 is the refrigerator's, not ours here
           set_opt(st_.freezer_temperature, true, tenths_of_degree(r));
         } else if (r.grp == 0x0C && r.id == 0x09 && r.vlen && r.flag != 0x00) {
           // The panel asks for both compartments: flag 21 = freezer, flag 20 = refrigerator.

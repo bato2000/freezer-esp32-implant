@@ -474,6 +474,21 @@ void test_refrigerator_write_confirm_unaffected_by_freezer_setpoint() {
   TEST_ASSERT_EQUAL((int)WriteParam::Setpoint, (int)r.param);
 }
 
+// The panel's refrigerator read (flag 40) on slot 81 carries 0C/14 of the refrigerator: it must not become the
+// freezer temperature (seen: 5.0 degC after a refrigerator set-point change).
+void test_81_refrigerator_temperature_is_not_the_freezer_temperature() {
+  B->to_running();
+  const uint8_t fz[] = {0x0C, 0x14, 0x41, 0xF0, 0xED};  // -18.06
+  uint8_t f[lb::MAX_FRAME];
+  size_t n = reply13(0x81, fz, sizeof fz, f);
+  B->frame(f, n);
+  TEST_ASSERT_EQUAL(-181, B->e.state().freezer_temperature.v);
+  const uint8_t fr[] = {0x0C, 0x14, 0x40, 0x00, 0x05};  // refrigerator 5.0
+  n = reply13(0x81, fr, sizeof fr, f);
+  B->frame(f, n);
+  TEST_ASSERT_EQUAL(-181, B->e.state().freezer_temperature.v);
+}
+
 // Panel reads on slot 81 after a change on the appliance itself update both set-points by flag.
 void test_passive_81_reply_updates_setpoints() {
   B->to_running();
@@ -769,6 +784,7 @@ int main() {
   RUN_TEST(test_freezer_write_not_confirmed_by_refrigerator_setpoint);
   RUN_TEST(test_refrigerator_write_confirm_unaffected_by_freezer_setpoint);
   RUN_TEST(test_passive_81_reply_updates_setpoints);
+  RUN_TEST(test_81_refrigerator_temperature_is_not_the_freezer_temperature);
   RUN_TEST(test_write_unconfirmed_on_mismatch_and_not_resent);
   RUN_TEST(test_write_unconfirmed_without_readback_in_3s);
   RUN_TEST(test_hello_restart_clears_queue_and_values);
