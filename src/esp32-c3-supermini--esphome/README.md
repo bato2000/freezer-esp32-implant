@@ -71,6 +71,8 @@ freezer_bus:
   network_writes: true    # write IP/SSID/MAC to the freezer like the original box (group 48), default true
   setpoint_min: -28       # set-point range in degC, default -28..-15 (a freezer); a fridge reports e.g. +4
   setpoint_max: -15
+  freezer_setpoint_min: -26   # freezer compartment set-point range (0C/06 flag 41), default -26..-15
+  freezer_setpoint_max: -15
 ```
 
 | Option | Default | Meaning |
@@ -79,7 +81,8 @@ freezer_bus:
 | `reply_delay_us` | 420 | first answer byte this long after the slot byte `02` was read (spec window 250..600 us) |
 | `status_interval` | 10s | period of the full status read |
 | `network_writes` | true | `false` = never write group `48`/`4C` |
-| `setpoint_min`, `setpoint_max` | -28, -15 | set-point range in whole degC (-40..+20, min <= max): the options of the `setpoint` select, the limits of the `setpoint` number, and the engine refuses requests outside it. The default fits a freezer; a fridge reports positive values (seen: +4 on an `RBsdc 525i`), which show as unknown until the range covers them |
+| `setpoint_min`, `setpoint_max` | -28, -15 | set-point range in whole degC (-40..+20, min <= max): the options of the `setpoint` select, the limits of the `setpoint` number, and the engine refuses requests outside it. The default fits a freezer; a fridge reports positive values (seen: +4 on an `RBsdc 525i`), which show as unknown until the range covers them. On a fridge-freezer combi (Liebherr ICSe 5103) `0C/06` flag `40` is the **refrigerator**: use `setpoint_min: 2`, `setpoint_max: 9` |
+| `freezer_setpoint_min`, `freezer_setpoint_max` | -26, -15 | same for the freezer compartment set-point (`0C/06` flag `41`): options of the `freezer_setpoint` select and limit of its requests |
 
 The entities are platforms of `freezer_bus` (`switch`, `number`, `sensor`, `binary_sensor`, `text_sensor`); each is
 optional. See `freezer-implant.yaml` for the full set.
@@ -96,6 +99,7 @@ refused. A refused or unconfirmed write logs a warning and re-publishes the free
 | `party` | switch | `08/02` (2 = on, 0 = off) | write `08/02 = 02` / `00` |
 | `bus_transmit` | switch (config) | engine `tx_enabled` | on at every boot; turns off by itself on an echo mismatch; not restored |
 | `setpoint` | select (dropdown, one option per degC from `setpoint_min` to `setpoint_max`, default `-28 °C` .. `-15 °C`) | `0C/06` low byte | write `0C/06`; unknown if the appliance reports a value outside the options; alternative: `number:` platform `setpoint` (box, same range, step 1); range beyond the verified -18..-16 is the owner's choice |
+| `freezer_setpoint` | select (one option per degC from `freezer_setpoint_min` to `freezer_setpoint_max`) | `0C/06` flag `41`, from our zone-1 read (every 10 s) and the panel's reads | write `0C/06` with flag `41`, read back with the zone-1 read; a combi's freezer compartment. The write with flag `41` follows the panel's read flags and was first tried on an ICSe 5103 |
 | `temperature` | sensor, degC | `0C/14` | |
 | `power_fail_temperature` | sensor, degC | `0C/12` | unknown if the freezer answers flag `00` |
 | `door` | binary sensor (door) | `0C/31` and node `0B`'s push `14/04` | |

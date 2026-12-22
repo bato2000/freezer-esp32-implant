@@ -61,10 +61,14 @@ switch:
       name: "Bus transmit"
 
 # set-point as a dropdown of the 14 values -28..-15 degC; the freezer_bus number platform (setpoint) is the alternative
+# (on a fridge-freezer combi `setpoint` is the refrigerator: set setpoint_min/max in freezer_bus to 2..9 and add
+# `freezer_setpoint` for the freezer compartment, range freezer_setpoint_min/max, default -26..-15)
 select:
   - platform: freezer_bus
     setpoint:
       name: "Set-point"
+    # freezer_setpoint:
+    #   name: "Freezer set-point"
 
 sensor:
   - platform: freezer_bus

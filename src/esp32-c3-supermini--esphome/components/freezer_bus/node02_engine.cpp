@@ -195,6 +195,9 @@ void Engine::handle_frame(const lb::Msg& m) {
         } else if (r.grp == 0x0C && r.id == 0x09 && r.vlen && r.flag != 0x00) {
           // The panel asks for both compartments: flag 21 = freezer, flag 20 = refrigerator.
           set_opt((r.flag & 0x01) ? st_.freezer_door_alarm : st_.door_alarm, true, r.value[r.vlen - 1] != 0 ? 1 : 0);
+        } else if (r.grp == 0x0C && r.id == 0x06 && r.vlen && r.flag != 0x00) {
+          // set-point read by the panel after a change made on the appliance itself
+          set_opt((r.flag & 0x01) ? st_.freezer_setpoint : st_.setpoint, true, (int8_t)r.value[r.vlen - 1]);
         }
       }
     }
@@ -310,6 +313,10 @@ void Engine::apply_zone1(const lb::Msg& m) {
     if (r.flag == 0x00 || !r.vlen) continue;
     if (r.id == 0x14) set_opt(st_.freezer_temperature, true, tenths_of_degree(r));
     else if (r.id == 0x09) set_opt(st_.freezer_door_alarm, true, r.value[r.vlen - 1] != 0 ? 1 : 0);
+    else if (r.id == 0x06) {
+      set_opt(st_.freezer_setpoint, true, (int8_t)r.value[r.vlen - 1]);  // 00 <int8 degC>, like the refrigerator's
+      check_confirm(r);
+    }
   }
   su_answered_ = true;
 }
@@ -409,7 +416,7 @@ void Engine::reset_session() {
   net_step_ = N_STATE3;
   read_due_ = false;
   read_ever_ = false;
-  Opt* all[] = {&st_.mode, &st_.party, &st_.setpoint, &st_.temperature, &st_.temperature_tenths, &st_.freezer_door_alarm,
+  Opt* all[] = {&st_.mode, &st_.party, &st_.setpoint, &st_.freezer_setpoint, &st_.temperature, &st_.temperature_tenths, &st_.freezer_door_alarm,
                 &st_.freezer_temperature,
                 &st_.door_open, &st_.refrigerator_door, &st_.freezer_door,
                 &st_.door_alarm, &st_.power_fail_alarm, &st_.power_fail_temp};
@@ -437,6 +444,12 @@ Result Engine::request_party(bool on) {
 Result Engine::request_setpoint(int degc) {
   if (degc < setpoint_min_ || degc > setpoint_max_) return Result::RefusedRange;
   return queue_write(UserWrite{WriteParam::Setpoint, 0x0C, 0x06, 0x40, (uint32_t)(uint8_t)(int8_t)degc, degc, degc});
+}
+
+Result Engine::request_freezer_setpoint(int degc) {
+  if (degc < freezer_setpoint_min_ || degc > freezer_setpoint_max_) return Result::RefusedRange;
+  // Same register as the refrigerator set-point, flag 41 = freezer compartment (the flag the panel reads it with).
+  return queue_write(UserWrite{WriteParam::FreezerSetpoint, 0x0C, 0x06, 0x41, (uint32_t)(uint8_t)(int8_t)degc, degc, degc});
 }
 
 Result Engine::set_tx_enabled(bool on) {
@@ -473,10 +486,11 @@ bool Engine::take_write_result(WriteResult& out) {
 void Engine::check_confirm(const lb::Rec& r) {
   if (!confirm_.active || !confirm_.read_sent) return;
   if (r.grp != confirm_.w.grp || r.id != confirm_.w.id) return;
+  if (r.grp == 0x0C && r.id == 0x06 && ((r.flag ^ confirm_.w.flag) & 0x01)) return;  // other compartment's set-point
   const Opt* o = nullptr;
   if (r.grp == 0x0C && r.id == 0x00) o = &st_.mode;
   else if (r.grp == 0x08 && r.id == 0x02) o = &st_.party;
-  else if (r.grp == 0x0C && r.id == 0x06) o = &st_.setpoint;
+  else if (r.grp == 0x0C && r.id == 0x06) o = (r.flag & 0x01) ? &st_.freezer_setpoint : &st_.setpoint;
   if (!o) return;
   // The freezer's answer to the read issued after the event: it equals what we wrote, or it does not.
   finish_confirm(o->known && o->v == confirm_.w.expect ? WriteOutcome::Confirmed : WriteOutcome::Unconfirmed);
@@ -584,7 +598,12 @@ size_t Engine::build_answer() {
   // The read-back of a write must not queue behind the network record (several messages right after start-up or an
   // IP change): the write's 3 s confirm window is already running.
   if (phase_ == Phase::Running && await_ == Await::None && confirm_.active && read_due_) {
-    if (status_read()) return ans_len_;
+    if (confirm_.w.flag & 0x01) {  // the freezer set-point is only in the zone-1 read
+      n = lb::build_read_request(ZONE1_LIST, ZONE1_COUNT, o, cap);
+      if (n) { inflight_ = Inflight::Zone1; return ans_len_ = n; }
+    } else if (status_read()) {
+      return ans_len_;
+    }
   }
 
   if (phase_ == Phase::Running && net_enabled_ && net_.connected) {
@@ -717,6 +736,10 @@ void Engine::commit() {
 #endif
     case Inflight::Zone1:
       last_zone1_ = now_;
+      if (confirm_.active && (confirm_.w.flag & 0x01) && (confirm_.event_seen || confirm_.fallback)) {
+        confirm_.read_sent = true;  // read-back of a freezer write
+        read_due_ = false;
+      }
       break;
     case Inflight::NetState:
       cnt_.net_writes++;

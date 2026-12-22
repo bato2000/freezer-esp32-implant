@@ -56,7 +56,7 @@ enum class Result : uint8_t {
   RefusedQueueFull
 };
 
-enum class WriteParam : uint8_t { SuperFrost, Party, Setpoint };
+enum class WriteParam : uint8_t { SuperFrost, Party, Setpoint, FreezerSetpoint };
 // Confirmed: read-back equals the written value within 3 s. Unconfirmed: it did not (or no read-back arrived); the
 // state shows what was read back and the write is NOT resent. NotSent: the write never reached the bus (TX switched
 // off, bus died or the freezer restarted while it was still queued).
@@ -77,7 +77,8 @@ struct Opt {
 struct State {
   Opt mode;               // 0C/00 raw: 1 normal, 4 SuperFrost
   Opt party;              // 08/02: 1 on, 0 off
-  Opt setpoint;           // 0C/06 degC
+  Opt setpoint;           // 0C/06 degC (flag 40: refrigerator)
+  Opt freezer_setpoint;   // 0C/06 flag 41, degC (freezer compartment)
   Opt temperature;         // 0C/14 degC from node-02 reply slot 0x82 (refrigerator)
   Opt temperature_tenths;  // 0C/14 refrigerator, tenths of a degC (same value as `temperature`, with the fraction)
   Opt freezer_temperature; // 0C/14 freezer compartment, tenths of a degC (slot 0x81 events or our own zone-1 read)
@@ -129,6 +130,7 @@ class Engine {
   // ---- commands (they only queue; the entity changes when the read-back arrives) -------------------------------
   Result request_superfrost(bool on);
   Result request_party(bool on);
+  Result request_freezer_setpoint(int degc);  // freezer_setpoint_min..max (default -26..-15), else RefusedRange
   Result request_setpoint(int degc);  // setpoint_min..setpoint_max inclusive (default -28..-15), else RefusedRange
   Result set_tx_enabled(bool on);     // false: nothing is answered and queued writes are dropped (NotSent). Always Accepted.
   bool tx_enabled() const { return tx_enabled_; }
@@ -140,6 +142,7 @@ class Engine {
   void set_status_period_ms(uint32_t ms) { status_period_ms_ = ms; }
   // accepted set-point range in degC (0C/06 is an int8): a freezer -28..-15 (default), a fridge e.g. positive values
   void set_setpoint_range(int min_c, int max_c) { setpoint_min_ = min_c; setpoint_max_ = max_c; }
+  void set_freezer_setpoint_range(int min_c, int max_c) { freezer_setpoint_min_ = min_c; freezer_setpoint_max_ = max_c; }
 
   // ---- state ---------------------------------------------------------------------------------------------
   const State& state() const { return st_; }
@@ -205,6 +208,8 @@ class Engine {
   uint32_t status_period_ms_ = DEFAULT_STATUS_PERIOD_MS;
   int setpoint_min_ = -28;
   int setpoint_max_ = -15;
+  int freezer_setpoint_min_ = -26;
+  int freezer_setpoint_max_ = -15;
 
   // bus alive
   bool seen02_ = false;

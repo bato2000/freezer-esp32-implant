@@ -48,6 +48,7 @@ static const char *param_name(n02::WriteParam p) {
     case n02::WriteParam::SuperFrost: return "SuperFrost";
     case n02::WriteParam::Party: return "Party mode";
     case n02::WriteParam::Setpoint: return "Set-point";
+    case n02::WriteParam::FreezerSetpoint: return "Freezer set-point";
   }
   return "?";
 }
@@ -59,7 +60,11 @@ void FreezerSwitch::write_state(bool state) { this->parent_->command_switch(this
 void FreezerNumber::control(float value) { this->parent_->command_setpoint((int) lroundf(value)); }
 #endif
 #ifdef USE_SELECT
-void FreezerSelect::control(size_t index) { this->parent_->command_setpoint(this->min_c_ + (int) index); }
+void FreezerSelect::control(size_t index) {
+  const int degc = this->min_c_ + (int) index;
+  if (this->freezer_) this->parent_->command_freezer_setpoint(degc);
+  else this->parent_->command_setpoint(degc);
+}
 
 void FreezerSelect::publish_unknown() {
   this->set_has_state(false);
@@ -73,7 +78,8 @@ void FreezerSelect::publish_unknown() {
 
 void FreezerBusComponent::setup() {
   this->bus_.configure(this->bus_pin_, this->reply_delay_us_, this->status_interval_ms_, this->network_writes_,
-                       this->setpoint_min_, this->setpoint_max_);
+                       this->setpoint_min_, this->setpoint_max_, this->freezer_setpoint_min_,
+                       this->freezer_setpoint_max_);
   if (!this->bus_.start()) {
     ESP_LOGE(TAG, "bus driver failed to start (GPIO%u)", this->bus_pin_);
     this->mark_failed();
@@ -89,9 +95,11 @@ void FreezerBusComponent::dump_config() {
                 "  Reply delay: %u us (window 250..600)\n"
                 "  Status interval: %u ms\n"
                 "  Network writes (group 48): %s\n"
-                "  Set-point range: %d..%d degC",
+                "  Refrigerator set-point range: %d..%d degC\n"
+                "  Freezer set-point range: %d..%d degC",
                 this->bus_pin_, (unsigned) this->reply_delay_us_, (unsigned) this->status_interval_ms_,
-                YESNO(this->network_writes_), this->setpoint_min_, this->setpoint_max_);
+                YESNO(this->network_writes_), this->setpoint_min_, this->setpoint_max_, this->freezer_setpoint_min_,
+                this->freezer_setpoint_max_);
 #ifdef USE_SWITCH
   LOG_SWITCH("  ", "SuperFrost", this->sw_superfrost_);
   LOG_SWITCH("  ", "Party", this->sw_party_);
@@ -102,6 +110,7 @@ void FreezerBusComponent::dump_config() {
 #endif
 #ifdef USE_SELECT
   LOG_SELECT("  ", "Set-point", this->sel_setpoint_);
+  LOG_SELECT("  ", "Freezer set-point", this->sel_freezer_setpoint_);
 #endif
 #ifdef USE_SENSOR
   LOG_SENSOR("  ", "Temperature", this->s_temperature_);
@@ -150,6 +159,14 @@ void FreezerBusComponent::command_switch(SwitchKind kind, bool on) {
   }
   ESP_LOGI(TAG, "%s -> %s requested", what, on ? "on" : "off");
   this->submit_(c, what);
+}
+
+void FreezerBusComponent::command_freezer_setpoint(int degc) {
+  Cmd c;
+  c.type = CmdType::FreezerSetpoint;
+  c.value = degc;
+  ESP_LOGI(TAG, "Freezer set-point -> %d degC requested", degc);
+  this->submit_(c, "Freezer set-point");
 }
 
 void FreezerBusComponent::command_setpoint(int degc) {
@@ -325,6 +342,7 @@ void FreezerBusComponent::log_changes_(const BusSnapshot &s, bool ok) {
   static const Item items[] = {
       {"mode (1 normal, 4 SuperFrost)", &n02::State::mode}, {"party", &n02::State::party},
       {"set-point", &n02::State::setpoint},                 {"temperature", &n02::State::temperature},
+      {"freezer set-point", &n02::State::freezer_setpoint},
       {"freezer temperature", &n02::State::freezer_temperature},
       {"door open", &n02::State::door_open},
       {"refrigerator door", &n02::State::refrigerator_door},
@@ -451,19 +469,21 @@ void FreezerBusComponent::publish_(const BusSnapshot &s, bool force) {
   }
 #endif
 #ifdef USE_SELECT
-  if (this->sel_setpoint_ != nullptr) {
-    const int v = (ok && st.setpoint.known) ? (int) st.setpoint.v : SETPOINT_UNKNOWN;
-    if (force || !this->l_setpoint_sel_.valid || this->l_setpoint_sel_.v != v) {
-      this->l_setpoint_sel_.valid = true;
-      this->l_setpoint_sel_.v = v;
-      // a value outside the options (set at the freezer's own panel beyond -28..-15?) shows as unknown, never wrong
-      const int index = v - this->sel_setpoint_->min_c();
-      if (v != SETPOINT_UNKNOWN && index >= 0 && this->sel_setpoint_->has_index((size_t) index))
-        this->sel_setpoint_->publish_degc(v);
-      else
-        this->sel_setpoint_->publish_unknown();
+  auto put_select = [&](FreezerSelect *sel, Last<int> &l, const n02::Opt &o) {
+    if (sel == nullptr) return;
+    const int v = (ok && o.known) ? (int) o.v : SETPOINT_UNKNOWN;
+    if (force || !l.valid || l.v != v) {
+      l.valid = true;
+      l.v = v;
+      // a value outside the options (set at the appliance's own panel beyond the configured range) shows as unknown,
+      // never wrong
+      const int index = v - sel->min_c();
+      if (v != SETPOINT_UNKNOWN && index >= 0 && sel->has_index((size_t) index)) sel->publish_degc(v);
+      else sel->publish_unknown();
     }
-  }
+  };
+  put_select(this->sel_setpoint_, this->l_setpoint_sel_, st.setpoint);
+  put_select(this->sel_freezer_setpoint_, this->l_freezer_setpoint_sel_, st.freezer_setpoint);
 #endif
 }
 

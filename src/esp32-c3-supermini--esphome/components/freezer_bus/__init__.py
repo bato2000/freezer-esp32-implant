@@ -22,6 +22,8 @@ CONF_STATUS_INTERVAL = "status_interval"
 CONF_NETWORK_WRITES = "network_writes"
 CONF_SETPOINT_MIN = "setpoint_min"
 CONF_SETPOINT_MAX = "setpoint_max"
+CONF_FREEZER_SETPOINT_MIN = "freezer_setpoint_min"
+CONF_FREEZER_SETPOINT_MAX = "freezer_setpoint_max"
 
 # ESP32-C3 pins that must not carry the bus
 FORBIDDEN_PINS_C3 = {
@@ -76,6 +78,11 @@ def _validate_setpoint_range(config):
             f"{CONF_SETPOINT_MIN} ({config[CONF_SETPOINT_MIN]}) must not be above "
             f"{CONF_SETPOINT_MAX} ({config[CONF_SETPOINT_MAX]})"
         )
+    if config[CONF_FREEZER_SETPOINT_MIN] > config[CONF_FREEZER_SETPOINT_MAX]:
+        raise cv.Invalid(
+            f"{CONF_FREEZER_SETPOINT_MIN} ({config[CONF_FREEZER_SETPOINT_MIN]}) must not be above "
+            f"{CONF_FREEZER_SETPOINT_MAX} ({config[CONF_FREEZER_SETPOINT_MAX]})"
+        )
     return config
 
 
@@ -83,6 +90,12 @@ def setpoint_range():
     """(min, max) degC from the freezer_bus config, for the select and number platforms."""
     conf = CORE.config["freezer_bus"]
     return conf[CONF_SETPOINT_MIN], conf[CONF_SETPOINT_MAX]
+
+
+def freezer_setpoint_range():
+    """(min, max) degC of the freezer compartment set-point, for the freezer_setpoint select."""
+    conf = CORE.config["freezer_bus"]
+    return conf[CONF_FREEZER_SETPOINT_MIN], conf[CONF_FREEZER_SETPOINT_MAX]
 
 
 CONFIG_SCHEMA = cv.All(
@@ -107,6 +120,9 @@ CONFIG_SCHEMA = cv.All(
             # accepted set-point range (0C/06, whole degC): the default is a freezer's; a fridge reports e.g. +4
             cv.Optional(CONF_SETPOINT_MIN, default=-28): cv.int_range(min=-40, max=20),
             cv.Optional(CONF_SETPOINT_MAX, default=-15): cv.int_range(min=-40, max=20),
+            # freezer compartment set-point range (0C/06 flag 41); Liebherr ICSe 5103: -26..-15
+            cv.Optional(CONF_FREEZER_SETPOINT_MIN, default=-26): cv.int_range(min=-40, max=20),
+            cv.Optional(CONF_FREEZER_SETPOINT_MAX, default=-15): cv.int_range(min=-40, max=20),
         }
     ).extend(cv.COMPONENT_SCHEMA),
     _validate_setpoint_range,
@@ -126,3 +142,8 @@ async def to_code(config):
     cg.add(var.set_status_interval_ms(config[CONF_STATUS_INTERVAL]))
     cg.add(var.set_network_writes(config[CONF_NETWORK_WRITES]))
     cg.add(var.set_setpoint_range(config[CONF_SETPOINT_MIN], config[CONF_SETPOINT_MAX]))
+    cg.add(
+        var.set_freezer_setpoint_range(
+            config[CONF_FREEZER_SETPOINT_MIN], config[CONF_FREEZER_SETPOINT_MAX]
+        )
+    )

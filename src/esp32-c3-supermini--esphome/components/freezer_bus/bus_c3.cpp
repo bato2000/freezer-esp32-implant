@@ -370,6 +370,10 @@ void BusC3::drain_commands() {
         e.param = n02::WriteParam::Setpoint;
         r = this->engine_.request_setpoint(c.value);
         break;
+      case CmdType::FreezerSetpoint:
+        e.param = n02::WriteParam::FreezerSetpoint;
+        r = this->engine_.request_freezer_setpoint(c.value);
+        break;
       case CmdType::TxEnable:
         this->engine_.set_tx_enabled(c.value != 0);
         if (c.value) this->tx_off_reason_[0] = 0;

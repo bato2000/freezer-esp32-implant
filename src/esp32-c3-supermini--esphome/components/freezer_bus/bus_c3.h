@@ -50,10 +50,10 @@ struct BusSnapshot {
   char tx_off_reason[20] = {0};  // "", "operator", "echo mismatch"
 };
 
-enum class CmdType : uint8_t { SuperFrost, Party, Setpoint, TxEnable, Network };
+enum class CmdType : uint8_t { SuperFrost, Party, Setpoint, TxEnable, Network, FreezerSetpoint };
 struct Cmd {
   CmdType type = CmdType::TxEnable;
-  int value = 0;  // bool for SuperFrost/Party/TxEnable, degC for Setpoint
+  int value = 0;  // bool for SuperFrost/Party/TxEnable, degC for Setpoint/FreezerSetpoint
   bool connected = false;
   uint8_t ip[4] = {0};
   uint8_t mac[6] = {0};
@@ -80,7 +80,7 @@ struct LogFrame {
 class BusC3 {
  public:
   void configure(uint8_t pin, uint32_t reply_delay_us, uint32_t status_period_ms, bool network_writes, int setpoint_min,
-                 int setpoint_max) {
+                 int setpoint_max, int freezer_min = -26, int freezer_max = -15) {
     this->pin_ = pin;
     this->reply_delay_us_ = reply_delay_us < REPLY_DELAY_MIN_US ? REPLY_DELAY_MIN_US
                             : reply_delay_us > REPLY_DELAY_MAX_US ? REPLY_DELAY_MAX_US
@@ -88,6 +88,7 @@ class BusC3 {
     this->engine_.set_status_period_ms(status_period_ms);
     this->engine_.set_network_writes_enabled(network_writes);
     this->engine_.set_setpoint_range(setpoint_min, setpoint_max);
+    this->engine_.set_freezer_setpoint_range(freezer_min, freezer_max);
   }
   // Configures UART1 + the pin (open-drain only, never push-pull) and starts the bus task. False on failure.
   bool start();

@@ -187,7 +187,7 @@ void test_periodic_read_every_10s_and_event_reread() {
     for (int i = 0; i < slots; i++) {
       B->advance(570);
       B->slot02();
-      if (B->last_n > 9 && B->last[2] == 0x03) k++;
+      if (B->last_n > 9 && B->last[2] == 0x03 && B->last[6] == 0x00) k++;  // status list (0C/00 first), not the zone-1 list
       feed_status(*B, 1, 0, -18, 0, 0, (uint8_t)-55, -18, 0);  // freezer answers
     }
     return k;
@@ -386,6 +386,105 @@ void test_write_confirmed_after_event_and_readback() {
   TEST_ASSERT_EQUAL(-17, r.value);
   TEST_ASSERT_EQUAL(-17, B->e.state().setpoint.v);
   TEST_ASSERT_EQUAL_UINT32(1, B->e.counters().writes_confirmed);
+}
+
+// Answer to our zone-1 read (0C/14 41, 0C/06 41, 0C/07 41, 0C/2B 41, 0C/09 21): freezer temp -18.06, set-point `sp`.
+static void feed_zone1(Bus& b, int8_t sp) {
+  const uint8_t p[] = {0x0C, 0x14, 0x41, 0xF0, 0xED, 0x0C, 0x06, 0x41, 0x00, (uint8_t)sp, 0x0C, 0x07, 0x41, 0x00, 0xEC,
+                       0x0C, 0x2B, 0x41, 0x00, 0x00, 0x0C, 0x09, 0x21, 0x00};
+  uint8_t f[lb::MAX_FRAME];
+  size_t n = reply13(0x82, p, sizeof p, f);
+  b.frame(f, n);
+}
+
+// Freezer set-point (0C/06 flag 41): own range, flag 41 on the wire, confirmed by the zone-1 read, not the status read.
+void test_freezer_setpoint_write_and_confirm() {
+  B->to_running();
+  settle(*B, 1, 0, 3);  // refrigerator set-point 3
+  feed_zone1(*B, -18);
+  TEST_ASSERT_EQUAL(-18, B->e.state().freezer_setpoint.v);
+  TEST_ASSERT_EQUAL(3, B->e.state().setpoint.v);
+  TEST_ASSERT_EQUAL((int)Result::RefusedRange, (int)B->e.request_freezer_setpoint(-27));
+  TEST_ASSERT_EQUAL((int)Result::RefusedRange, (int)B->e.request_freezer_setpoint(-14));
+  TEST_ASSERT_EQUAL((int)Result::RefusedRange, (int)B->e.request_freezer_setpoint(3));
+  TEST_ASSERT_EQUAL((int)Result::Accepted, (int)B->e.request_freezer_setpoint(-20));
+  for (int i = 0; i < 6; i++) {
+    B->advance(570); B->slot02();
+    if (B->last_n != 9) break;
+  }
+  TEST_ASSERT_EQUAL_UINT32(1, B->e.counters().writes_sent);
+  const uint8_t head[] = {0xFF, 0x02, 0x24, 0x01, 0x05, 0x0C, 0x06, 0x41, 0x00, 0xEC};  // flag 41, value 00 EC
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(head, B->last, sizeof head);
+  B->advance(300);
+  B->frame(EV_CHANGED);
+  B->advance(270); B->slot02();  // read-back request: the zone-1 list, not the status list
+  TEST_ASSERT_TRUE(B->last_n > 9 && B->last[2] == 0x03);
+  TEST_ASSERT_EQUAL_HEX8(0x0C, B->last[5]);
+  TEST_ASSERT_EQUAL_HEX8(0x14, B->last[6]);
+  TEST_ASSERT_EQUAL_HEX8(0x41, B->last[7]);
+  B->advance(285);
+  feed_zone1(*B, -20);
+  WriteResult r;
+  TEST_ASSERT_TRUE(B->e.take_write_result(r));
+  TEST_ASSERT_EQUAL((int)WriteOutcome::Confirmed, (int)r.outcome);
+  TEST_ASSERT_EQUAL((int)WriteParam::FreezerSetpoint, (int)r.param);
+  TEST_ASSERT_EQUAL(-20, r.value);
+  TEST_ASSERT_EQUAL(-20, B->e.state().freezer_setpoint.v);
+  TEST_ASSERT_EQUAL(3, B->e.state().setpoint.v);  // the refrigerator set-point is untouched
+}
+
+// A status answer (flag 40 set-point) must not confirm or refute a freezer write.
+void test_freezer_write_not_confirmed_by_refrigerator_setpoint() {
+  B->to_running();
+  settle(*B, 1, 0, 3);
+  feed_zone1(*B, -18);
+  B->e.request_freezer_setpoint(-20);
+  for (int i = 0; i < 6; i++) { B->advance(570); B->slot02(); if (B->last_n != 9) break; }
+  B->advance(300);
+  B->frame(EV_CHANGED);
+  B->advance(270); B->slot02();
+  B->advance(285);
+  feed_status(*B, 1, 0, 3, 0, 0, (uint8_t)-55, 3, 0);  // refrigerator answer: set-point 3 != -20
+  WriteResult r;
+  TEST_ASSERT_FALSE(B->e.take_write_result(r));
+  feed_zone1(*B, -18);  // freezer kept -18
+  TEST_ASSERT_TRUE(B->e.take_write_result(r));
+  TEST_ASSERT_EQUAL((int)WriteOutcome::Unconfirmed, (int)r.outcome);
+  TEST_ASSERT_EQUAL(-18, B->e.state().freezer_setpoint.v);
+}
+
+// The refrigerator write still confirms through the status read while the freezer set-point is different.
+void test_refrigerator_write_confirm_unaffected_by_freezer_setpoint() {
+  B->e.set_setpoint_range(2, 9);
+  B->to_running();
+  settle(*B, 1, 0, 3);
+  feed_zone1(*B, -18);
+  TEST_ASSERT_EQUAL((int)Result::Accepted, (int)B->e.request_setpoint(5));
+  send_and_expect(*B, "FF 02 24 01 05 0C 06 40 00 05 BC C5");
+  B->advance(300);
+  B->frame(EV_CHANGED);
+  B->advance(270); B->slot02();
+  TEST_ASSERT_TRUE(B->last_n > 9 && B->last[2] == 0x03);
+  TEST_ASSERT_EQUAL_HEX8(0x00, B->last[6]);  // status list starts with 0C/00
+  B->advance(285);
+  feed_status(*B, 1, 0, 5, 0, 0, (uint8_t)-55, 3, 0);
+  WriteResult r;
+  TEST_ASSERT_TRUE(B->e.take_write_result(r));
+  TEST_ASSERT_EQUAL((int)WriteOutcome::Confirmed, (int)r.outcome);
+  TEST_ASSERT_EQUAL((int)WriteParam::Setpoint, (int)r.param);
+}
+
+// Panel reads on slot 81 after a change on the appliance itself update both set-points by flag.
+void test_passive_81_reply_updates_setpoints() {
+  B->to_running();
+  B->frame("81 81 7F 13 01 0A 0C 06 41 00 EB 0C 06 40 00 04 00 00");  // CRC wrong on purpose: must be ignored
+  TEST_ASSERT_FALSE(B->e.state().freezer_setpoint.known);
+  const uint8_t p[] = {0x0C, 0x06, 0x41, 0x00, 0xEB, 0x0C, 0x06, 0x40, 0x00, 0x04};
+  uint8_t f[lb::MAX_FRAME];
+  size_t n = reply13(0x81, p, sizeof p, f);
+  B->frame(f, n);
+  TEST_ASSERT_EQUAL(-21, B->e.state().freezer_setpoint.v);
+  TEST_ASSERT_EQUAL(4, B->e.state().setpoint.v);
 }
 
 void test_write_unconfirmed_on_mismatch_and_not_resent() {
@@ -666,6 +765,10 @@ int main() {
   RUN_TEST(test_write_queues_behind_handshake_and_dropped_on_tx_off);
   RUN_TEST(test_write_missed_slot_stays_queued);
   RUN_TEST(test_write_confirmed_after_event_and_readback);
+  RUN_TEST(test_freezer_setpoint_write_and_confirm);
+  RUN_TEST(test_freezer_write_not_confirmed_by_refrigerator_setpoint);
+  RUN_TEST(test_refrigerator_write_confirm_unaffected_by_freezer_setpoint);
+  RUN_TEST(test_passive_81_reply_updates_setpoints);
   RUN_TEST(test_write_unconfirmed_on_mismatch_and_not_resent);
   RUN_TEST(test_write_unconfirmed_without_readback_in_3s);
   RUN_TEST(test_hello_restart_clears_queue_and_values);

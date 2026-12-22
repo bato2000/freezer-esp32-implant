@@ -59,12 +59,13 @@ class FreezerNumber : public number::Number {
 #endif
 
 #ifdef USE_SELECT
-// Set-point as a dropdown: option index i = min_c + i degC (the options and min_c come from select.py, i.e. from
+// Set-point as a dropdown (refrigerator, or freezer when set_freezer(true)): option index i = min_c + i degC (the options and min_c come from select.py, i.e. from
 // freezer_bus: setpoint_min/setpoint_max). control() only enqueues the write; the selection follows the read-back.
 class FreezerSelect : public select::Select {
  public:
   void set_parent(FreezerBusComponent *p) { this->parent_ = p; }
   void set_min_c(int c) { this->min_c_ = c; }
+  void set_freezer(bool f) { this->freezer_ = f; }
   int min_c() const { return this->min_c_; }
   void publish_degc(int degc) { this->publish_state((size_t) (degc - this->min_c_)); }
   // Select::publish_state() cannot express "unknown"; Home Assistant shows unknown for missing_state
@@ -74,6 +75,7 @@ class FreezerSelect : public select::Select {
   void control(size_t index) override;
   FreezerBusComponent *parent_{nullptr};
   int min_c_{-28};
+  bool freezer_{false};
 };
 #endif
 
@@ -87,6 +89,10 @@ class FreezerBusComponent : public Component {
     this->setpoint_min_ = min_c;
     this->setpoint_max_ = max_c;
   }
+  void set_freezer_setpoint_range(int min_c, int max_c) {
+    this->freezer_setpoint_min_ = min_c;
+    this->freezer_setpoint_max_ = max_c;
+  }
 
 #ifdef USE_SWITCH
   void set_superfrost_switch(FreezerSwitch *s) { this->sw_superfrost_ = s; }
@@ -98,6 +104,7 @@ class FreezerBusComponent : public Component {
 #endif
 #ifdef USE_SELECT
   void set_setpoint_select(FreezerSelect *s) { this->sel_setpoint_ = s; }
+  void set_freezer_setpoint_select(FreezerSelect *s) { this->sel_freezer_setpoint_ = s; }
 #endif
 #ifdef USE_SENSOR
   void set_temperature_sensor(sensor::Sensor *s) { this->s_temperature_ = s; }
@@ -131,6 +138,7 @@ class FreezerBusComponent : public Component {
   // from the entities (main loop)
   void command_switch(SwitchKind kind, bool on);
   void command_setpoint(int degc);
+  void command_freezer_setpoint(int degc);
 
  protected:
   template<typename T> struct Last {
@@ -152,6 +160,8 @@ class FreezerBusComponent : public Component {
   bool network_writes_{true};
   int setpoint_min_{-28};
   int setpoint_max_{-15};
+  int freezer_setpoint_min_{-26};
+  int freezer_setpoint_max_{-15};
 
   BusC3 bus_;
   uint32_t seen_seq_{0};
@@ -185,6 +195,8 @@ class FreezerBusComponent : public Component {
 #ifdef USE_SELECT
   FreezerSelect *sel_setpoint_{nullptr};
   Last<int> l_setpoint_sel_;  // degC, or SETPOINT_UNKNOWN
+  FreezerSelect *sel_freezer_setpoint_{nullptr};
+  Last<int> l_freezer_setpoint_sel_;
 #endif
 #ifdef USE_SENSOR
   sensor::Sensor *s_temperature_{nullptr}, *s_freezer_temperature_{nullptr}, *s_pf_temperature_{nullptr},
