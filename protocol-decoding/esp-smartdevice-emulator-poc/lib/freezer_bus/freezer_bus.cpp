@@ -154,6 +154,7 @@ void interpret(const Msg& m, Interp& o) {
     const uint8_t* v = r->value;
     if (g == 0x0C && id == 0x00) {
       if (v[0] == 1) add(o, "mode", 1, "normal");
+      else if (v[0] == 3) add(o, "mode", 3, "supercool");
       else if (v[0] == 4) add(o, "mode", 4, "superfrost");
       else add_int(o, "mode", v[0]);
     } else if (g == 0x08 && id == 0x02) add_bool(o, "party", v[0] != 0);

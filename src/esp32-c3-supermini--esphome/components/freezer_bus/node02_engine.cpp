@@ -444,6 +444,11 @@ Result Engine::request_superfrost(bool on) {
   return queue_write(UserWrite{WriteParam::SuperFrost, 0x0C, 0x00, 0x20, on ? 0x04u : 0x01u, on ? 1 : 0, on ? 4 : 1});
 }
 
+Result Engine::request_supercool(bool on) {
+  // Same register as SuperFrost (0C/00, flag 20); the panel writes 3 for SuperCool and 1 to go back to normal.
+  return queue_write(UserWrite{WriteParam::SuperCool, 0x0C, 0x00, 0x20, on ? 0x03u : 0x01u, on ? 1 : 0, on ? 3 : 1});
+}
+
 Result Engine::request_party(bool on) {
   return queue_write(UserWrite{WriteParam::Party, 0x08, 0x02, 0x20, on ? 0x02u : 0x00u, on ? 1 : 0, on ? 1 : 0});
 }

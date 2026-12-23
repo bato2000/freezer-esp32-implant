@@ -56,7 +56,7 @@ enum class Result : uint8_t {
   RefusedQueueFull
 };
 
-enum class WriteParam : uint8_t { SuperFrost, Party, Setpoint, FreezerSetpoint };
+enum class WriteParam : uint8_t { SuperFrost, SuperCool, Party, Setpoint, FreezerSetpoint };
 // Confirmed: read-back equals the written value within 3 s. Unconfirmed: it did not (or no read-back arrived); the
 // state shows what was read back and the write is NOT resent. NotSent: the write never reached the bus (TX switched
 // off, bus died or the freezer restarted while it was still queued).
@@ -75,7 +75,7 @@ struct Opt {
 };
 
 struct State {
-  Opt mode;               // 0C/00 raw: 1 normal, 4 SuperFrost
+  Opt mode;               // 0C/00 raw: 1 normal, 3 SuperCool, 4 SuperFrost
   Opt party;              // 08/02: 1 on, 0 off
   Opt setpoint;           // 0C/06 degC (flag 40: refrigerator)
   Opt freezer_setpoint;   // 0C/06 flag 41, degC (freezer compartment)
@@ -97,6 +97,7 @@ struct State {
   char serial[16] = {0};           // 3C/07-09 [?]
   char part_number[20] = {0};      // 3C/0A-0C [hyp]
   bool is_superfrost() const { return mode.known && mode.v == 4; }
+  bool is_supercool() const { return mode.known && mode.v == 3; }
 };
 
 struct Counters {
@@ -129,6 +130,7 @@ class Engine {
 
   // ---- commands (they only queue; the entity changes when the read-back arrives) -------------------------------
   Result request_superfrost(bool on);
+  Result request_supercool(bool on);
   Result request_party(bool on);
   Result request_freezer_setpoint(int degc);  // freezer_setpoint_min..max (default -26..-15), else RefusedRange
   Result request_setpoint(int degc);  // setpoint_min..setpoint_max inclusive (default -28..-15), else RefusedRange

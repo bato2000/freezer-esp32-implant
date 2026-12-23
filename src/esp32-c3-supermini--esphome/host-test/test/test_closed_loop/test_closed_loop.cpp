@@ -167,6 +167,22 @@ void test_out_of_range_setpoint_never_reaches_master() {
   TEST_ASSERT_EQUAL(-18, param_int8(L->m, 0x0C, 0x06, 0x40));
 }
 
+void test_supercool_roundtrip() {
+  TEST_ASSERT_TRUE(L->run_until([] { return L->running(); }, 60000));
+  WriteResult r;
+  L->e.request_supercool(true);
+  TEST_ASSERT_TRUE(L->result(r));
+  TEST_ASSERT_EQUAL((int)WriteOutcome::Confirmed, (int)r.outcome);
+  TEST_ASSERT_EQUAL(3, L->m.find(0x0C, 0x00, 0x20)->value);
+  TEST_ASSERT_TRUE(L->e.state().is_supercool());
+  TEST_ASSERT_FALSE(L->e.state().is_superfrost());
+  L->e.request_supercool(false);
+  TEST_ASSERT_TRUE(L->result(r));
+  TEST_ASSERT_EQUAL((int)WriteOutcome::Confirmed, (int)r.outcome);
+  TEST_ASSERT_EQUAL(1, L->m.find(0x0C, 0x00, 0x20)->value);
+  TEST_ASSERT_FALSE(L->e.state().is_supercool());
+}
+
 void test_superfrost_and_party_roundtrip() {
   TEST_ASSERT_TRUE(L->run_until([] { return L->running(); }, 60000));
   WriteResult r;
@@ -331,6 +347,7 @@ int main() {
   RUN_TEST(test_setpoint_write_changes_master_and_is_confirmed);
   RUN_TEST(test_out_of_range_setpoint_never_reaches_master);
   RUN_TEST(test_superfrost_and_party_roundtrip);
+  RUN_TEST(test_supercool_roundtrip);
   RUN_TEST(test_event_triggers_reread_door_alarm);
   RUN_TEST(test_event_triggers_reread_temperature);
   RUN_TEST(test_power_failure_alarm);

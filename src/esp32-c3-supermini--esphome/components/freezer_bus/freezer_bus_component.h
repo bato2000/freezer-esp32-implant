@@ -30,7 +30,7 @@ namespace esphome {
 namespace freezer_bus {
 
 class FreezerBusComponent;
-enum class SwitchKind : uint8_t { SUPERFROST, PARTY, BUS_TRANSMIT };
+enum class SwitchKind : uint8_t { SUPERFROST, SUPERCOOL, PARTY, BUS_TRANSMIT };
 
 #ifdef USE_SWITCH
 // write_state() only enqueues a command: the state changes when the freezer's read-back arrives (no optimistic state)
@@ -96,6 +96,7 @@ class FreezerBusComponent : public Component {
 
 #ifdef USE_SWITCH
   void set_superfrost_switch(FreezerSwitch *s) { this->sw_superfrost_ = s; }
+  void set_supercool_switch(FreezerSwitch *s) { this->sw_supercool_ = s; }
   void set_party_switch(FreezerSwitch *s) { this->sw_party_ = s; }
   void set_bus_transmit_switch(FreezerSwitch *s) { this->sw_tx_ = s; }
 #endif
@@ -185,8 +186,8 @@ class FreezerBusComponent : public Component {
   char line_[640];
 
 #ifdef USE_SWITCH
-  FreezerSwitch *sw_superfrost_{nullptr}, *sw_party_{nullptr}, *sw_tx_{nullptr};
-  Last<bool> l_superfrost_, l_party_, l_tx_;
+  FreezerSwitch *sw_superfrost_{nullptr}, *sw_supercool_{nullptr}, *sw_party_{nullptr}, *sw_tx_{nullptr};
+  Last<bool> l_superfrost_, l_supercool_, l_party_, l_tx_;
 #endif
 #ifdef USE_NUMBER
   FreezerNumber *num_setpoint_{nullptr};

@@ -362,6 +362,10 @@ void BusC3::drain_commands() {
         e.param = n02::WriteParam::SuperFrost;
         r = this->engine_.request_superfrost(c.value != 0);
         break;
+      case CmdType::SuperCool:
+        e.param = n02::WriteParam::SuperCool;
+        r = this->engine_.request_supercool(c.value != 0);
+        break;
       case CmdType::Party:
         e.param = n02::WriteParam::Party;
         r = this->engine_.request_party(c.value != 0);
