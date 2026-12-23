@@ -631,9 +631,14 @@ void test_rejoin_with_sparse_freezer_traffic() {
   TEST_ASSERT_EQUAL_UINT32(1, B->e.counters().rejoins);
 }
 
-void test_no_rejoin_without_freezer_traffic_or_with_tx_off() {
-  for (int i = 0; i < 120; i++) { B->advance(570); B->slot02(); }  // bus alive, but the freezer never speaks
-  TEST_ASSERT_EQUAL((int)Phase::Waiting, (int)B->e.phase());
+// A silent freezer (no event block at all, as in the real appliance after a C3 restart) still gets the rejoin.
+void test_rejoin_even_if_the_freezer_is_silent() {
+  for (int i = 0; i < 24; i++) { B->advance(570); B->slot02(); }  // ~13.7 s, bus alive, no freezer frame
+  TEST_ASSERT_EQUAL((int)Phase::Startup, (int)B->e.phase());
+  TEST_ASSERT_EQUAL_UINT32(1, B->e.counters().rejoins);
+}
+
+void test_no_rejoin_with_tx_off() {
   B->e.set_tx_enabled(false);
   freezer_without_hello(*B, 60000);
   TEST_ASSERT_EQUAL((int)Phase::Waiting, (int)B->e.phase());
@@ -830,7 +835,8 @@ int main() {
   RUN_TEST(test_bus_alive_tracking);
   RUN_TEST(test_rejoin_after_10s_of_freezer_traffic_without_hello);
   RUN_TEST(test_rejoin_with_sparse_freezer_traffic);
-  RUN_TEST(test_no_rejoin_without_freezer_traffic_or_with_tx_off);
+  RUN_TEST(test_rejoin_even_if_the_freezer_is_silent);
+  RUN_TEST(test_no_rejoin_with_tx_off);
   RUN_TEST(test_unanswered_rejoin_returns_to_waiting_and_retries);
   RUN_TEST(test_hello_during_rejoin_runs_the_full_handshake);
   RUN_TEST(test_network_writes_sequence);

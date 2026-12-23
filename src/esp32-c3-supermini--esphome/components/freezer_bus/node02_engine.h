@@ -33,12 +33,9 @@ constexpr uint32_t BUS_ALIVE_MS = 2000;              // no slot 02 for this long
 constexpr uint32_t NET_FINAL_DELAY_MS = 5000;        // 48/00 = 05 this long after 48/00 = 04
 constexpr uint32_t REPLY_TIMEOUT_MS = 1500;          // a start-up/status request without a reply is given up after this
 // The freezer sends its hello only at its own power-up. A C3 that restarts while the freezer keeps running (OTA update,
-// watchdog, brownout) would wait for it forever. So after this long in Waiting with the freezer active on the bus, the
+// watchdog, brownout) would wait for it forever. So after this long in Waiting with our slot alive on the bus, the
 // start-up reads begin without the handshake (a "rejoin"); if the freezer answers none of them, Waiting again.
-// The freezer's own traffic on the real appliance is an event block every ~6 s (not every second), so "active" means
-// a frame from it within FREEZER_ACTIVE_MS, not within BUS_ALIVE_MS.
 constexpr uint32_t REJOIN_AFTER_MS = 10000;
-constexpr uint32_t FREEZER_ACTIVE_MS = 15000;
 constexpr size_t MAX_ANSWER = 96;                    // longest body we ever build (box messages are <= ~88 bytes)
 constexpr size_t SSID_MAX = 32;
 constexpr size_t NET_TEXT_MAX = 32;                  // 48/04..0B hold 8 x 4 bytes; "<ip>@<ssid>" is cut to this
