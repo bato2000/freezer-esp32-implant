@@ -609,8 +609,8 @@ static void freezer_without_hello(Bus& b, uint32_t ms) {
   }
 }
 
-void test_rejoin_after_30s_of_freezer_traffic_without_hello() {
-  freezer_without_hello(*B, 29000);
+void test_rejoin_after_10s_of_freezer_traffic_without_hello() {
+  freezer_without_hello(*B, 9000);
   TEST_ASSERT_EQUAL((int)Phase::Waiting, (int)B->e.phase());
   B->expect_sent(IDLE);
   freezer_without_hello(*B, 1500);
@@ -618,6 +618,17 @@ void test_rejoin_after_30s_of_freezer_traffic_without_hello() {
   TEST_ASSERT_EQUAL_UINT32(1, B->e.counters().rejoins);
   TEST_ASSERT_EQUAL_UINT32(0, B->e.counters().hellos);
   B->expect_sent("FF 02 06 01 00 56 36");  // the first start-up read (freezer version), no hello reply
+}
+
+// On the real appliance the freezer's event block comes every ~6 s: that must count as "active".
+void test_rejoin_with_sparse_freezer_traffic() {
+  for (int i = 0; i < 24; i++) {  // 570 ms slots, freezer event block only every 6th slot (~3.4 s)
+    B->advance(570);
+    if (i % 6 == 0) B->frame(EVENT_BLOCK);
+    B->slot02();
+  }
+  TEST_ASSERT_EQUAL((int)Phase::Startup, (int)B->e.phase());
+  TEST_ASSERT_EQUAL_UINT32(1, B->e.counters().rejoins);
 }
 
 void test_no_rejoin_without_freezer_traffic_or_with_tx_off() {
@@ -630,20 +641,20 @@ void test_no_rejoin_without_freezer_traffic_or_with_tx_off() {
 }
 
 void test_unanswered_rejoin_returns_to_waiting_and_retries() {
-  freezer_without_hello(*B, 31000);
+  freezer_without_hello(*B, 11000);
   TEST_ASSERT_EQUAL((int)Phase::Startup, (int)B->e.phase());
   freezer_without_hello(*B, 15000);  // every start-up read times out
   TEST_ASSERT_EQUAL((int)Phase::Waiting, (int)B->e.phase());
   TEST_ASSERT_FALSE(B->e.state().temperature.known);
-  freezer_without_hello(*B, 20000);
+  freezer_without_hello(*B, 2300);  // (the failure came some seconds before the end of the previous 15 s)
   TEST_ASSERT_EQUAL((int)Phase::Waiting, (int)B->e.phase());
   TEST_ASSERT_EQUAL_UINT32(1, B->e.counters().rejoins);
-  freezer_without_hello(*B, 15000);  // 30 s after the failure: the next try
+  freezer_without_hello(*B, 15000);  // 10 s after the failure at the latest: the next try
   TEST_ASSERT_EQUAL_UINT32(2, B->e.counters().rejoins);
 }
 
 void test_hello_during_rejoin_runs_the_full_handshake() {
-  freezer_without_hello(*B, 31000);
+  freezer_without_hello(*B, 11000);
   TEST_ASSERT_EQUAL((int)Phase::Startup, (int)B->e.phase());
   B->frame("82 82 7F 01 01 00 C9 F4");
   TEST_ASSERT_EQUAL((int)Phase::Handshake, (int)B->e.phase());
@@ -817,7 +828,8 @@ int main() {
   RUN_TEST(test_write_unconfirmed_without_readback_in_3s);
   RUN_TEST(test_hello_restart_clears_queue_and_values);
   RUN_TEST(test_bus_alive_tracking);
-  RUN_TEST(test_rejoin_after_30s_of_freezer_traffic_without_hello);
+  RUN_TEST(test_rejoin_after_10s_of_freezer_traffic_without_hello);
+  RUN_TEST(test_rejoin_with_sparse_freezer_traffic);
   RUN_TEST(test_no_rejoin_without_freezer_traffic_or_with_tx_off);
   RUN_TEST(test_unanswered_rejoin_returns_to_waiting_and_retries);
   RUN_TEST(test_hello_during_rejoin_runs_the_full_handshake);

@@ -130,7 +130,7 @@ void Engine::tick(uint64_t now_us) {
     if (!alive) drop_user_writes();  // a write must not go out long after the user asked
   }
   if (phase_ == Phase::Waiting) {
-    const bool freezer_active = alive && seen_freezer_ && now_ - last_freezer_ <= ms_to_us(BUS_ALIVE_MS);
+    const bool freezer_active = alive && seen_freezer_ && now_ - last_freezer_ <= ms_to_us(FREEZER_ACTIVE_MS);
     if (!freezer_active || !tx_enabled_) waiting_since_ = now_;
     else if (now_ - waiting_since_ >= ms_to_us(REJOIN_AFTER_MS)) rejoin();
   }

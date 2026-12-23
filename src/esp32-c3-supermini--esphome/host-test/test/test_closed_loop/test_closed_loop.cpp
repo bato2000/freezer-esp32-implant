@@ -236,13 +236,13 @@ void test_flag_00_from_the_freezer_means_unknown() {
   TEST_ASSERT_EQUAL(0, L->e.state().power_fail_temp.v);
 }
 
-// The C3 restarts (OTA, watchdog, power) while the freezer keeps running: no hello comes. After 30 s the engine does
+// The C3 restarts (OTA, watchdog, power) while the freezer keeps running: no hello comes. After 10 s the engine does
 // the start-up reads without the handshake, and the freezer (emulator core) answers them.
 void test_c3_restart_rejoins_without_hello() {
   L->net();
   TEST_ASSERT_TRUE(L->run_until([] { return L->running(); }, 60000));
   L->restart_c3();
-  L->run_ms(25000);
+  L->run_ms(5000);
   TEST_ASSERT_EQUAL((int)Phase::Waiting, (int)L->e.phase());
   TEST_ASSERT_FALSE(L->e.state().temperature.known);
   TEST_ASSERT_TRUE(L->run_until([] { return L->running(); }, 30000));
