@@ -27,7 +27,7 @@ constexpr size_t STATUS_COUNT = sizeof STATUS_LIST / sizeof STATUS_LIST[0];
 // Reading them ourselves gives a value right after start-up; otherwise the freezer only reports when its temperature
 // changes (event broadcast -> panel read -> slot 0x81).
 constexpr uint8_t ZONE1_LIST[][3] = {{0x0C, 0x14, 0x41}, {0x0C, 0x06, 0x41}, {0x0C, 0x07, 0x41}, {0x0C, 0x2B, 0x41},
-                                     {0x0C, 0x09, 0x21}};
+                                     {0x0C, 0x09, 0x21}, {0x0C, 0x31, 0x21}};
 constexpr size_t ZONE1_COUNT = sizeof ZONE1_LIST / sizeof ZONE1_LIST[0];
 constexpr uint32_t ZONE1_PERIOD_MS = 10000;
 
@@ -312,11 +312,17 @@ void Engine::apply_zone1(const lb::Msg& m) {
     if (r.flag == 0x00 || !r.vlen) continue;
     if (r.id == 0x14) set_opt(st_.freezer_temperature, true, tenths_of_degree(r));
     else if (r.id == 0x09) set_opt(st_.freezer_door_alarm, true, r.value[r.vlen - 1] != 0 ? 1 : 0);
+    else if (r.id == 0x31) set_opt(st_.freezer_door, true, r.value[r.vlen - 1] != 0);  // door switch, freezer flag
     else if (r.id == 0x06) {
       set_opt(st_.freezer_setpoint, true, (int8_t)r.value[r.vlen - 1]);  // 00 <int8 degC>, like the refrigerator's
       check_confirm(r);
     }
   }
+  // The freezer door is otherwise known only from the 14/04 event, i.e. after the first open/close. If the freezer
+  // did not answer 0C/31 for its compartment, a freezer door alarm known to be off (it rises ~60 s after opening)
+  // means the door is closed, which is what it almost always is after a restart.
+  if (!st_.freezer_door.known && st_.freezer_door_alarm.known && st_.freezer_door_alarm.v == 0)
+    set_opt(st_.freezer_door, true, false);
   su_answered_ = true;
 }
 

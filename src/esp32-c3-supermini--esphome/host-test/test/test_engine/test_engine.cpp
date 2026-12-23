@@ -391,7 +391,8 @@ void test_write_confirmed_after_event_and_readback() {
 // Answer to our zone-1 read (0C/14 41, 0C/06 41, 0C/07 41, 0C/2B 41, 0C/09 21): freezer temp -18.06, set-point `sp`.
 static void feed_zone1(Bus& b, int8_t sp) {
   const uint8_t p[] = {0x0C, 0x14, 0x41, 0xF0, 0xED, 0x0C, 0x06, 0x41, 0x00, (uint8_t)sp, 0x0C, 0x07, 0x41, 0x00, 0xEC,
-                       0x0C, 0x2B, 0x41, 0x00, 0x00, 0x0C, 0x09, 0x21, 0x00};
+                       0x0C, 0x2B, 0x41, 0x00, 0x00, 0x0C, 0x09, 0x21, 0x00,
+                       0x0C, 0x31, 0x21, 0x00};
   uint8_t f[lb::MAX_FRAME];
   size_t n = reply13(0x82, p, sizeof p, f);
   b.frame(f, n);
@@ -487,6 +488,31 @@ void test_81_refrigerator_temperature_is_not_the_freezer_temperature() {
   n = reply13(0x81, fr, sizeof fr, f);
   B->frame(f, n);
   TEST_ASSERT_EQUAL(-181, B->e.state().freezer_temperature.v);
+}
+
+// After a restart the freezer door is known from the zone-1 read, without waiting for the first open/close event.
+void test_freezer_door_known_from_zone1_read() {
+  B->to_running();
+  TEST_ASSERT_FALSE(B->e.state().freezer_door.known);
+  const uint8_t p[] = {0x0C, 0x14, 0x41, 0xF0, 0xED, 0x0C, 0x06, 0x41, 0x00, 0xEE, 0x0C, 0x07, 0x41, 0x00, 0xEC,
+                       0x0C, 0x2B, 0x41, 0x00, 0x00, 0x0C, 0x09, 0x21, 0x00, 0x0C, 0x31, 0x21, 0x01};
+  uint8_t f[lb::MAX_FRAME];
+  size_t n = reply13(0x82, p, sizeof p, f);
+  B->frame(f, n);
+  TEST_ASSERT_TRUE(B->e.state().freezer_door.known);
+  TEST_ASSERT_EQUAL(1, B->e.state().freezer_door.v);
+}
+
+// If the freezer reports 0C/31 for that compartment as "not available" (flag 00), a known-off door alarm means closed.
+void test_freezer_door_assumed_closed_when_alarm_off() {
+  B->to_running();
+  const uint8_t p[] = {0x0C, 0x14, 0x41, 0xF0, 0xED, 0x0C, 0x06, 0x41, 0x00, 0xEE, 0x0C, 0x07, 0x41, 0x00, 0xEC,
+                       0x0C, 0x2B, 0x41, 0x00, 0x00, 0x0C, 0x09, 0x21, 0x00, 0x0C, 0x31, 0x00};
+  uint8_t f[lb::MAX_FRAME];
+  size_t n = reply13(0x82, p, sizeof p, f);
+  B->frame(f, n);
+  TEST_ASSERT_TRUE(B->e.state().freezer_door.known);
+  TEST_ASSERT_EQUAL(0, B->e.state().freezer_door.v);
 }
 
 // Panel reads on slot 81 after a change on the appliance itself update both set-points by flag.
@@ -785,6 +811,8 @@ int main() {
   RUN_TEST(test_refrigerator_write_confirm_unaffected_by_freezer_setpoint);
   RUN_TEST(test_passive_81_reply_updates_setpoints);
   RUN_TEST(test_81_refrigerator_temperature_is_not_the_freezer_temperature);
+  RUN_TEST(test_freezer_door_known_from_zone1_read);
+  RUN_TEST(test_freezer_door_assumed_closed_when_alarm_off);
   RUN_TEST(test_write_unconfirmed_on_mismatch_and_not_resent);
   RUN_TEST(test_write_unconfirmed_without_readback_in_3s);
   RUN_TEST(test_hello_restart_clears_queue_and_values);
