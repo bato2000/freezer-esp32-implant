@@ -12,6 +12,7 @@ from . import (
 
 CONF_SUPERFROST = "superfrost"
 CONF_SUPERCOOL = "supercool"
+CONF_POWERCOOL = "powercool"
 CONF_PARTY = "party"
 CONF_BUS_TRANSMIT = "bus_transmit"
 
@@ -21,6 +22,7 @@ SwitchKind = freezer_bus_ns.enum("SwitchKind", is_class=True)
 KINDS = {
     CONF_SUPERFROST: "SUPERFROST",
     CONF_SUPERCOOL: "SUPERCOOL",
+    CONF_POWERCOOL: "POWERCOOL",
     CONF_PARTY: "PARTY",
     CONF_BUS_TRANSMIT: "BUS_TRANSMIT",
 }
@@ -37,6 +39,7 @@ CONFIG_SCHEMA = FREEZER_BUS_CHILD_SCHEMA.extend(
     {
         cv.Optional(CONF_SUPERFROST): _schema(icon="mdi:snowflake-alert"),
         cv.Optional(CONF_SUPERCOOL): _schema(icon="mdi:fridge-alert"),
+        cv.Optional(CONF_POWERCOOL): _schema(icon="mdi:fan"),
         cv.Optional(CONF_PARTY): _schema(icon="mdi:party-popper"),
         cv.Optional(CONF_BUS_TRANSMIT): _schema(
             icon="mdi:transmission-tower", entity_category=ENTITY_CATEGORY_CONFIG

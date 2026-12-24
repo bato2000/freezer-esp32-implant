@@ -95,3 +95,7 @@ Everything else in the 18 param read (`0C/4C`, `47`, `11`, `0D`, ... ) stayed 0,
 | SuperFrost (freezer) | `0C/00` flag `21` | `04` | `01` |
 | SuperCool (refrigerator) | `0C/00` flag `20` | `03` | `01` |
 The panel (node `0B`) writes these itself; the freezer raises the event block (`02000000/08000000` for the freezer, `01000000/08000000` for the refrigerator) and the panel reads them back on slot `81`. A SuperFrost write with flag `20` lands in the refrigerator's register. Party mode sets both.
+
+### PowerCool **[ok for the register, hyp for the exact off semantics, panel capture 2026-12-24]**
+Node `0B` writes `FF 0B 24 01 04 0C 15 20 02` when PowerCool is switched on (event block `00010000/08000000`, then the panel reads `0C/15 20` on slot `81` and gets `02`). Switching it off arrives as `0C/15 20 00`, in the capture bundled into the frame that also carries the fridge-door-closed push (`14/00 40 00 00`), about 4 s after the user pressed off and just after the door closed. It is possible that closing the door also ends PowerCool. Only one on/off cycle was captured.
+

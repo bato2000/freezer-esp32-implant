@@ -16,6 +16,9 @@ constexpr uint8_t DST_NODE01 = 0x81;
 
 constexpr uint64_t ms_to_us(uint32_t ms) { return (uint64_t)ms * 1000u; }
 
+// Writes whose read-back is in our zone-1 read: the freezer compartment's registers (flag low bit) and 0C/15 PowerCool.
+bool in_zone1_read(uint8_t flag, uint8_t grp, uint8_t id) { return (flag & 0x01) || (grp == 0x0C && id == 0x15); }
+
 // Status read list with the request flags the box uses (captured_params.h): 20 = 1-byte, 40 = 2-byte params.
 constexpr uint8_t STATUS_LIST[][3] = {
     {0x0C, 0x00, 0x20}, {0x08, 0x02, 0x20}, {0x0C, 0x06, 0x40}, {0x0C, 0x09, 0x20},
@@ -27,7 +30,7 @@ constexpr size_t STATUS_COUNT = sizeof STATUS_LIST / sizeof STATUS_LIST[0];
 // Reading them ourselves gives a value right after start-up; otherwise the freezer only reports when its temperature
 // changes (event broadcast -> panel read -> slot 0x81).
 constexpr uint8_t ZONE1_LIST[][3] = {{0x0C, 0x14, 0x41}, {0x0C, 0x06, 0x41}, {0x0C, 0x07, 0x41}, {0x0C, 0x2B, 0x41},
-                                     {0x0C, 0x09, 0x21}, {0x0C, 0x31, 0x21}, {0x0C, 0x00, 0x21}};
+                                     {0x0C, 0x09, 0x21}, {0x0C, 0x31, 0x21}, {0x0C, 0x00, 0x21}, {0x0C, 0x15, 0x20}};
 constexpr size_t ZONE1_COUNT = sizeof ZONE1_LIST / sizeof ZONE1_LIST[0];
 constexpr uint32_t ZONE1_PERIOD_MS = 10000;
 
@@ -196,6 +199,8 @@ void Engine::handle_frame(const lb::Msg& m) {
         } else if (r.grp == 0x0C && r.id == 0x00 && r.vlen && r.flag != 0x00) {
           // operating mode per compartment: flag 21 = freezer (SuperFrost), flag 20 = refrigerator (SuperCool)
           set_opt((r.flag & 0x01) ? st_.freezer_mode : st_.mode, true, r.value[r.vlen - 1]);
+        } else if (r.grp == 0x0C && r.id == 0x15 && r.vlen && r.flag != 0x00) {
+          set_opt(st_.powercool, true, r.value[r.vlen - 1]);  // the panel reads it after a PowerCool change
         } else if (r.grp == 0x0C && r.id == 0x09 && r.vlen && r.flag != 0x00) {
           // The panel asks for both compartments: flag 21 = freezer, flag 20 = refrigerator.
           set_opt((r.flag & 0x01) ? st_.freezer_door_alarm : st_.door_alarm, true, r.value[r.vlen - 1] != 0 ? 1 : 0);
@@ -318,7 +323,10 @@ void Engine::apply_zone1(const lb::Msg& m) {
     if (r.id == 0x14) set_opt(st_.freezer_temperature, true, tenths_of_degree(r));
     else if (r.id == 0x09) set_opt(st_.freezer_door_alarm, true, r.value[r.vlen - 1] != 0 ? 1 : 0);
     else if (r.id == 0x31) set_opt(st_.freezer_door, true, r.value[r.vlen - 1] != 0);  // door switch, freezer flag
-    else if (r.id == 0x00) {
+    else if (r.id == 0x15) {
+      set_opt(st_.powercool, true, r.value[r.vlen - 1]);  // 0 off, 2 on
+      check_confirm(r);
+    } else if (r.id == 0x00) {
       set_opt(st_.freezer_mode, true, r.value[r.vlen - 1]);  // 1 normal, 4 SuperFrost
       check_confirm(r);
     }
@@ -430,7 +438,7 @@ void Engine::reset_session() {
   net_step_ = N_STATE3;
   read_due_ = false;
   read_ever_ = false;
-  Opt* all[] = {&st_.mode, &st_.freezer_mode, &st_.party, &st_.setpoint, &st_.freezer_setpoint, &st_.temperature, &st_.temperature_tenths, &st_.freezer_door_alarm,
+  Opt* all[] = {&st_.mode, &st_.freezer_mode, &st_.powercool, &st_.party, &st_.setpoint, &st_.freezer_setpoint, &st_.temperature, &st_.temperature_tenths, &st_.freezer_door_alarm,
                 &st_.freezer_temperature,
                 &st_.door_open, &st_.refrigerator_door, &st_.freezer_door,
                 &st_.door_alarm, &st_.power_fail_alarm, &st_.power_fail_temp};
@@ -455,6 +463,11 @@ Result Engine::request_superfrost(bool on) {
 Result Engine::request_supercool(bool on) {
   // Same register as SuperFrost (0C/00, flag 20); the panel writes 3 for SuperCool and 1 to go back to normal.
   return queue_write(UserWrite{WriteParam::SuperCool, 0x0C, 0x00, 0x20, on ? 0x03u : 0x01u, on ? 1 : 0, on ? 3 : 1});
+}
+
+Result Engine::request_powercool(bool on) {
+  // Seen in the panel's own writes: 0C/15 flag 20, 02 = on, 00 = off.
+  return queue_write(UserWrite{WriteParam::PowerCool, 0x0C, 0x15, 0x20, on ? 0x02u : 0x00u, on ? 1 : 0, on ? 2 : 0});
 }
 
 Result Engine::request_party(bool on) {
@@ -510,6 +523,7 @@ void Engine::check_confirm(const lb::Rec& r) {
   const Opt* o = nullptr;
   if (r.grp == 0x0C && r.id == 0x00) o = (r.flag & 0x01) ? &st_.freezer_mode : &st_.mode;
   else if (r.grp == 0x08 && r.id == 0x02) o = &st_.party;
+  else if (r.grp == 0x0C && r.id == 0x15) o = &st_.powercool;
   else if (r.grp == 0x0C && r.id == 0x06) o = (r.flag & 0x01) ? &st_.freezer_setpoint : &st_.setpoint;
   if (!o) return;
   // The freezer's answer to the read issued after the event: it equals what we wrote, or it does not.
@@ -618,7 +632,7 @@ size_t Engine::build_answer() {
   // The read-back of a write must not queue behind the network record (several messages right after start-up or an
   // IP change): the write's 3 s confirm window is already running.
   if (phase_ == Phase::Running && await_ == Await::None && confirm_.active && read_due_) {
-    if (confirm_.w.flag & 0x01) {  // the freezer set-point is only in the zone-1 read
+    if (in_zone1_read(confirm_.w.flag, confirm_.w.grp, confirm_.w.id)) {  // the freezer set-point and PowerCool are only in the zone-1 read
       n = lb::build_read_request(ZONE1_LIST, ZONE1_COUNT, o, cap);
       if (n) { inflight_ = Inflight::Zone1; return ans_len_ = n; }
     } else if (status_read()) {
@@ -756,8 +770,8 @@ void Engine::commit() {
 #endif
     case Inflight::Zone1:
       last_zone1_ = now_;
-      if (confirm_.active && (confirm_.w.flag & 0x01) && (confirm_.event_seen || confirm_.fallback)) {
-        confirm_.read_sent = true;  // read-back of a freezer write
+      if (confirm_.active && in_zone1_read(confirm_.w.flag, confirm_.w.grp, confirm_.w.id) && (confirm_.event_seen || confirm_.fallback)) {
+        confirm_.read_sent = true;  // read-back of a freezer / PowerCool write
         read_due_ = false;
       }
       break;
