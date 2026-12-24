@@ -95,22 +95,27 @@ refused. A refused or unconfirmed write logs a warning and re-publishes the free
 
 | Entity | Type | Source parameter | Notes |
 |---|---|---|---|
-| `superfrost` | switch | `0C/00` mode (4 = on, 1 = off) | write `0C/00 = 04` / `01` |
-| `party` | switch | `08/02` (2 = on, 0 = off) | write `08/02 = 02` / `00` |
+| `superfrost` | switch | `0C/00` flag `21` (freezer mode: 4 = on, 1 = off) | write `0C/00 = 04` / `01` with flag `21`; read in the zone-1 poll and from the panel's slot-81 reads. On a combi the flag matters: flag `20` is the refrigerator's mode |
+| `supercool` | switch (combi) | `0C/00` flag `20` (refrigerator mode: 3 = on, 1 = off) | write `0C/00 = 03` / `01` with flag `20`, as the panel does |
+| `powercool` | switch (combi) | `0C/15` flag `20` (2 = on, 0 = off) | write `0C/15 = 02` / `00`; read in the zone-1 poll and on slot 81. The panel's off write came with the door-closed push, so closing the door may end PowerCool (one capture) |
+| `esaver` | switch (combi) | `08/02` = 1 | write `08/02 = 01` / `00`; the freezer raises its set-point to -16 degC while it is on. Shares the register with `party` |
+| `party` | switch | `08/02` = 2 (0 = off) | write `08/02 = 02` / `00`; the freezer then switches SuperFrost and SuperCool on |
 | `bus_transmit` | switch (config) | engine `tx_enabled` | on at every boot; turns off by itself on an echo mismatch; not restored |
 | `setpoint` | select (dropdown, one option per degC from `setpoint_min` to `setpoint_max`, default `-28 °C` .. `-15 °C`) | `0C/06` low byte | write `0C/06`; unknown if the appliance reports a value outside the options; alternative: `number:` platform `setpoint` (box, same range, step 1); range beyond the verified -18..-16 is the owner's choice |
 | `freezer_setpoint` | select (one option per degC from `freezer_setpoint_min` to `freezer_setpoint_max`) | `0C/06` flag `41`, from our zone-1 read (every 10 s) and the panel's reads | write `0C/06` with flag `41`, read back with the zone-1 read; a combi's freezer compartment. The write with flag `41` follows the panel's read flags and was first tried on an ICSe 5103 |
-| `temperature` | sensor, degC | `0C/14` | |
+| `temperature` | sensor, degC | `0C/14` | refrigerator on a combi |
+| `freezer_temperature` | sensor, degC | `0C/14` flag `41` | combi freezer compartment, one decimal; from our zone-1 read and the panel's slot-81 reads |
 | `power_fail_temperature` | sensor, degC | `0C/12` | unknown if the freezer answers flag `00` |
-| `door` | binary sensor (door) | `0C/31` and node `0B`'s push `14/04` | |
+| `door` | binary sensor (door) | `0C/31` and node `0B`'s push `14/04` | refrigerator door on a combi |
+| `freezer_door` | binary sensor (door) | `0C/31` flag `21` (zone-1 read) and the controller's `14/04` event | combi freezer door; known right after a restart (closed is assumed if the freezer's door alarm is off) |
 | `door_alarm` | binary sensor (problem) | `0C/09` | |
 | `power_fail_alarm` | binary sensor (problem) | `0C/11` | |
 | `bus_connected` | binary sensor (connectivity) | engine bus-alive | stays live while the bus is down |
 | `freezer_version` | text sensor (diag) | service `16` answer | e.g. `TOD 5-600\|SW 1-86-7\|BUS 1-4-0` |
 | `node01_version` | text sensor (diag) | node `01` version answer | unknown if node `01` does not answer |
 | `model` | text sensor (diag) | group `3C` records `01`-`03` | |
-| `phase` | text sensor (diag) | engine phase | `waiting`, `handshake`, `startup`, `running`; after 30 s in `waiting` with the freezer active the start-up reads begin without a hello (rejoin after a board restart) |
-| `restart` | button (diag) | ESPHome `restart` | reboots only the board; it rejoins about 30 s later (the freezer sends no new hello) |
+| `phase` | text sensor (diag) | engine phase | `waiting`, `handshake`, `startup`, `running`; after 10 s in `waiting` with our slot alive and transmit on, the start-up reads begin without a hello (rejoin after a board restart; the freezer says nothing on its own then) |
+| `restart` | button (diag) | ESPHome `restart` | reboots only the board; it rejoins about 10 s later (the freezer sends no new hello) |
 | `latency_median`, `latency_max` | sensor (diag), us | driver | opt-in, not in the shipped YAMLs (recorder noise); add them to a test YAML for bring-up. Over the last 64 answers; slot byte read -> TX FIFO filled |
 | `crc_errors` | sensor (diag) | engine | frames with a bad CRC |
 | `echo_mismatches` | sensor (diag) | driver | answers whose echo differed (transmit is switched off) |

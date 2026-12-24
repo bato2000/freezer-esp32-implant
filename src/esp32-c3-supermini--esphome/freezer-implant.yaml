@@ -50,30 +50,44 @@ freezer_bus:
   # reply_delay_us: 420      # first answer byte this long after the slot byte (250..600)
   # status_interval: 10s     # periodic read of the freezer state
   # network_writes: true     # write IP/SSID/MAC to the freezer like the original box (group 48)
+  # Fridge-freezer combi (Liebherr ICSe 5103): `setpoint` is the refrigerator, `freezer_setpoint` the freezer.
+  # For a freezer-only appliance remove these four lines and the combi entities marked below.
+  setpoint_min: 2
+  setpoint_max: 9
+  freezer_setpoint_min: -26
+  freezer_setpoint_max: -15
 
 switch:
   - platform: freezer_bus
-    superfrost:
+    superfrost:        # freezer compartment, 0C/00 flag 21 = 04 / 01
       name: "SuperFrost"
-    party:
+    supercool:         # combi: refrigerator compartment, 0C/00 flag 20 = 03 / 01
+      name: "SuperCool"
+    powercool:         # combi: 0C/15 flag 20 = 02 / 00
+      name: "PowerCool"
+    esaver:            # combi: "E-Saver" on the display, 08/02 = 01 / 00 (the freezer raises its set-point to -16)
+      name: "E-Saver"
+    party:             # 08/02 = 02 / 00 (switches SuperFrost and SuperCool on)
       name: "Party mode"
     bus_transmit:
       name: "Bus transmit"
 
-# set-point as a dropdown of the 14 values -28..-15 degC; the freezer_bus number platform (setpoint) is the alternative
-# (on a fridge-freezer combi `setpoint` is the refrigerator: set setpoint_min/max in freezer_bus to 2..9 and add
-# `freezer_setpoint` for the freezer compartment, range freezer_setpoint_min/max, default -26..-15)
+# set-points as dropdowns, one option per degC; the freezer_bus number platform (setpoint) is the alternative.
+# On a fridge-freezer combi `setpoint` is the refrigerator (setpoint_min/max) and `freezer_setpoint` the freezer
+# compartment (freezer_setpoint_min/max). On a freezer-only appliance keep `setpoint` (default -28..-15) only.
 select:
   - platform: freezer_bus
     setpoint:
-      name: "Set-point"
-    # freezer_setpoint:
-    #   name: "Freezer set-point"
+      name: "Refrigerator set-point"
+    freezer_setpoint:  # combi
+      name: "Freezer set-point"
 
 sensor:
   - platform: freezer_bus
     temperature:
       name: "Temperature"
+    freezer_temperature:  # combi: freezer compartment (the appliance's own display shows whole degrees)
+      name: "Freezer temperature"
     power_fail_temperature:
       name: "Power-failure temperature"
     crc_errors:
@@ -87,6 +101,8 @@ binary_sensor:
   - platform: freezer_bus
     door:
       name: "Door"
+    freezer_door:  # combi: freezer compartment door
+      name: "Freezer door"
     door_alarm:
       name: "Door alarm"
     power_fail_alarm:
@@ -94,7 +110,7 @@ binary_sensor:
     bus_connected:
       name: "Bus connected"
 
-# reboots only the C3; the freezer keeps running, the implant rejoins after ~30 s (also used by the testbench)
+# reboots only the C3; the freezer keeps running, the implant rejoins after ~10 s (also used by the testbench)
 button:
   - platform: restart
     name: "Restart"
