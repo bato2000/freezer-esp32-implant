@@ -146,10 +146,11 @@ static void feed_status(Bus& b, uint8_t mode, uint8_t party, int8_t sp, uint8_t 
 
 void test_value_decoding() {
   B->to_running();
-  feed_status(*B, 4, 1, -17, 1, 1, (uint8_t)-55, -20, 1);
+  feed_status(*B, 3, 1, -17, 1, 1, (uint8_t)-55, -20, 1);
   const State& s = B->e.state();
-  TEST_ASSERT_TRUE(s.is_superfrost());
-  TEST_ASSERT_EQUAL(4, s.mode.v);
+  TEST_ASSERT_TRUE(s.is_supercool());
+  TEST_ASSERT_FALSE(s.is_superfrost());  // SuperFrost is the freezer's own mode register (0C/00 flag 21)
+  TEST_ASSERT_EQUAL(3, s.mode.v);
   TEST_ASSERT_EQUAL(1, s.party.v);
   TEST_ASSERT_EQUAL(-17, s.setpoint.v);
   TEST_ASSERT_EQUAL(-20, s.temperature.v);
@@ -158,7 +159,7 @@ void test_value_decoding() {
   TEST_ASSERT_EQUAL(1, s.power_fail_alarm.v);
   TEST_ASSERT_EQUAL(-55, s.power_fail_temp.v);
   feed_status(*B, 1, 0, -18, 0, 0, (uint8_t)-55, -18, 0);
-  TEST_ASSERT_FALSE(s.is_superfrost());
+  TEST_ASSERT_FALSE(s.is_supercool());
   TEST_ASSERT_EQUAL(0, s.party.v);
   TEST_ASSERT_EQUAL(0, s.door_open.v);
   TEST_ASSERT_EQUAL(0, s.power_fail_alarm.v);
@@ -262,10 +263,10 @@ void test_write_bodies_byte_identical() {
   B->to_running();
   settle(*B, 1, 0, -18);
   TEST_ASSERT_EQUAL((int)Result::Accepted, (int)B->e.request_superfrost(true));
-  send_and_expect(*B, "FF 02 24 01 04 0C 00 20 04 5D 69");
+  send_and_expect(*B, "FF 02 24 01 04 0C 00 21 04 6C 5A");
   settle(*B, 4, 0, -18);
   TEST_ASSERT_EQUAL((int)Result::Accepted, (int)B->e.request_superfrost(false));
-  send_and_expect(*B, "FF 02 24 01 04 0C 00 20 01 F8 39");
+  send_and_expect(*B, "FF 02 24 01 04 0C 00 21 01 C9 0A");
   settle(*B, 1, 0, -18);
   TEST_ASSERT_EQUAL((int)Result::Accepted, (int)B->e.request_party(true));
   send_and_expect(*B, "FF 02 24 01 04 08 02 20 02 0A AD");
@@ -353,6 +354,14 @@ void test_write_queues_behind_handshake_and_dropped_on_tx_off() {
   TEST_ASSERT_EQUAL_UINT32(0, B->e.counters().writes_sent);
 }
 
+// SuperCool is the refrigerator's own mode (flag 20, value 3); SuperFrost is the freezer's (flag 21, value 4).
+void test_supercool_write_body() {
+  B->to_running();
+  settle(*B, 1, 0, -18);
+  TEST_ASSERT_EQUAL((int)Result::Accepted, (int)B->e.request_supercool(true));
+  send_and_expect(*B, "FF 02 24 01 04 0C 00 20 03 BA 19");
+}
+
 void test_write_missed_slot_stays_queued() {
   B->to_running();
   settle(*B, 1, 0, -18);
@@ -360,7 +369,7 @@ void test_write_missed_slot_stays_queued() {
   B->advance(570); B->slot02(false);
   B->advance(570); B->slot02(false);
   B->advance(570); B->slot02(true);
-  B->expect_sent("FF 02 24 01 04 0C 00 20 04 5D 69");
+  B->expect_sent("FF 02 24 01 04 0C 00 21 04 6C 5A");
   TEST_ASSERT_EQUAL_UINT32(1, B->e.counters().writes_sent);
 }
 
@@ -389,16 +398,32 @@ void test_write_confirmed_after_event_and_readback() {
 }
 
 // Answer to our zone-1 read (0C/14 41, 0C/06 41, 0C/07 41, 0C/2B 41, 0C/09 21): freezer temp -18.06, set-point `sp`.
-static void feed_zone1(Bus& b, int8_t sp) {
+static void feed_zone1(Bus& b, int8_t sp, uint8_t fmode = 1) {
   const uint8_t p[] = {0x0C, 0x14, 0x41, 0xF0, 0xED, 0x0C, 0x06, 0x41, 0x00, (uint8_t)sp, 0x0C, 0x07, 0x41, 0x00, 0xEC,
                        0x0C, 0x2B, 0x41, 0x00, 0x00, 0x0C, 0x09, 0x21, 0x00,
-                       0x0C, 0x31, 0x21, 0x00};
+                       0x0C, 0x31, 0x21, 0x00, 0x0C, 0x00, 0x21, fmode};
   uint8_t f[lb::MAX_FRAME];
   size_t n = reply13(0x82, p, sizeof p, f);
   b.frame(f, n);
 }
 
 // Freezer set-point (0C/06 flag 41): own range, flag 41 on the wire, confirmed by the zone-1 read, not the status read.
+void test_freezer_mode_is_read_from_zone1_and_slot81() {
+  B->to_running();
+  feed_zone1(*B, -18, 4);
+  TEST_ASSERT_TRUE(B->e.state().is_superfrost());
+  TEST_ASSERT_FALSE(B->e.state().is_supercool());
+  feed_zone1(*B, -18, 1);
+  TEST_ASSERT_FALSE(B->e.state().is_superfrost());
+  // what the panel reads after a mode change (slot 81): flag 21 = freezer, flag 20 = refrigerator
+  const uint8_t p[] = {0x0C, 0x00, 0x21, 0x04, 0x0C, 0x00, 0x20, 0x03};
+  uint8_t f[lb::MAX_FRAME];
+  size_t n = reply13(0x81, p, sizeof p, f);
+  B->frame(f, n);
+  TEST_ASSERT_TRUE(B->e.state().is_superfrost());
+  TEST_ASSERT_TRUE(B->e.state().is_supercool());
+}
+
 void test_freezer_setpoint_write_and_confirm() {
   B->to_running();
   settle(*B, 1, 0, 3);  // refrigerator set-point 3
@@ -495,7 +520,7 @@ void test_freezer_door_known_from_zone1_read() {
   B->to_running();
   TEST_ASSERT_FALSE(B->e.state().freezer_door.known);
   const uint8_t p[] = {0x0C, 0x14, 0x41, 0xF0, 0xED, 0x0C, 0x06, 0x41, 0x00, 0xEE, 0x0C, 0x07, 0x41, 0x00, 0xEC,
-                       0x0C, 0x2B, 0x41, 0x00, 0x00, 0x0C, 0x09, 0x21, 0x00, 0x0C, 0x31, 0x21, 0x01};
+                       0x0C, 0x2B, 0x41, 0x00, 0x00, 0x0C, 0x09, 0x21, 0x00, 0x0C, 0x31, 0x21, 0x01, 0x0C, 0x00, 0x21, 0x01};
   uint8_t f[lb::MAX_FRAME];
   size_t n = reply13(0x82, p, sizeof p, f);
   B->frame(f, n);
@@ -507,7 +532,7 @@ void test_freezer_door_known_from_zone1_read() {
 void test_freezer_door_assumed_closed_when_alarm_off() {
   B->to_running();
   const uint8_t p[] = {0x0C, 0x14, 0x41, 0xF0, 0xED, 0x0C, 0x06, 0x41, 0x00, 0xEE, 0x0C, 0x07, 0x41, 0x00, 0xEC,
-                       0x0C, 0x2B, 0x41, 0x00, 0x00, 0x0C, 0x09, 0x21, 0x00, 0x0C, 0x31, 0x00};
+                       0x0C, 0x2B, 0x41, 0x00, 0x00, 0x0C, 0x09, 0x21, 0x00, 0x0C, 0x31, 0x00, 0x0C, 0x00, 0x21, 0x01};
   uint8_t f[lb::MAX_FRAME];
   size_t n = reply13(0x82, p, sizeof p, f);
   B->frame(f, n);
@@ -820,8 +845,10 @@ int main() {
   RUN_TEST(test_refusals);
   RUN_TEST(test_queue_full_and_order);
   RUN_TEST(test_write_queues_behind_handshake_and_dropped_on_tx_off);
+  RUN_TEST(test_supercool_write_body);
   RUN_TEST(test_write_missed_slot_stays_queued);
   RUN_TEST(test_write_confirmed_after_event_and_readback);
+  RUN_TEST(test_freezer_mode_is_read_from_zone1_and_slot81);
   RUN_TEST(test_freezer_setpoint_write_and_confirm);
   RUN_TEST(test_freezer_write_not_confirmed_by_refrigerator_setpoint);
   RUN_TEST(test_refrigerator_write_confirm_unaffected_by_freezer_setpoint);

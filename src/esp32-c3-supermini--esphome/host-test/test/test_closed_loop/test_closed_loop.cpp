@@ -189,12 +189,14 @@ void test_superfrost_and_party_roundtrip() {
   L->e.request_superfrost(true);
   TEST_ASSERT_TRUE(L->result(r));
   TEST_ASSERT_EQUAL((int)WriteOutcome::Confirmed, (int)r.outcome);
-  TEST_ASSERT_EQUAL(4, L->m.find(0x0C, 0x00, 0x20)->value);
+  TEST_ASSERT_EQUAL(4, L->m.find(0x0C, 0x00, 0x21)->value);
+  TEST_ASSERT_EQUAL(1, L->m.find(0x0C, 0x00, 0x20)->value);  // the refrigerator's mode is untouched
   TEST_ASSERT_TRUE(L->e.state().is_superfrost());
+  TEST_ASSERT_FALSE(L->e.state().is_supercool());
   L->e.request_superfrost(false);
   TEST_ASSERT_TRUE(L->result(r));
   TEST_ASSERT_EQUAL((int)WriteOutcome::Confirmed, (int)r.outcome);
-  TEST_ASSERT_EQUAL(1, L->m.find(0x0C, 0x00, 0x20)->value);
+  TEST_ASSERT_EQUAL(1, L->m.find(0x0C, 0x00, 0x21)->value);
   TEST_ASSERT_FALSE(L->e.state().is_superfrost());
   L->e.request_party(true);
   TEST_ASSERT_TRUE(L->result(r));

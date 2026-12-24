@@ -87,3 +87,11 @@ Everything else in the 18 param read (`0C/4C`, `47`, `11`, `0D`, ... ) stayed 0,
    reach the app. See `01-protocol.md` §3.
 3. A write gets no reply slot (`05-bus-roles.md` section 5); after a write only the event flags change.
 4. The box does not send the leading break; the freezer does. The box answers ~0.4 ms after the slot byte `02`.
+
+### Combi fridge-freezer (ICSe 5103): the mode register is per compartment **[ok, from panel captures 2026-12-23]**
+`0C/00` exists once per compartment, selected by the flag low bit like `0C/06` and `0C/09`:
+| Mode | Register | On | Off |
+|------|----------|----|-----|
+| SuperFrost (freezer) | `0C/00` flag `21` | `04` | `01` |
+| SuperCool (refrigerator) | `0C/00` flag `20` | `03` | `01` |
+The panel (node `0B`) writes these itself; the freezer raises the event block (`02000000/08000000` for the freezer, `01000000/08000000` for the refrigerator) and the panel reads them back on slot `81`. A SuperFrost write with flag `20` lands in the refrigerator's register. Party mode sets both.

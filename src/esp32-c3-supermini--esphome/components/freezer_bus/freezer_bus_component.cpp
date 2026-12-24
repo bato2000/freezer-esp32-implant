@@ -343,7 +343,8 @@ void FreezerBusComponent::log_changes_(const BusSnapshot &s, bool ok) {
     const n02::Opt n02::State::*m;
   };
   static const Item items[] = {
-      {"mode (1 normal, 3 SuperCool, 4 SuperFrost)", &n02::State::mode}, {"party", &n02::State::party},
+      {"mode refrigerator (1 normal, 3 SuperCool)", &n02::State::mode},
+      {"mode freezer (1 normal, 4 SuperFrost)", &n02::State::freezer_mode}, {"party", &n02::State::party},
       {"set-point", &n02::State::setpoint},                 {"temperature", &n02::State::temperature},
       {"freezer set-point", &n02::State::freezer_setpoint},
       {"freezer temperature", &n02::State::freezer_temperature},
@@ -456,7 +457,7 @@ void FreezerBusComponent::publish_(const BusSnapshot &s, bool force) {
       sw->publish_state(sw->state);  // snap HA back to what the entity shows
     }
   };
-  put_sw(this->sw_superfrost_, this->l_superfrost_, ok && st.mode.known, st.mode.v == 4);
+  put_sw(this->sw_superfrost_, this->l_superfrost_, ok && st.freezer_mode.known, st.freezer_mode.v == 4);
   put_sw(this->sw_supercool_, this->l_supercool_, ok && st.mode.known, st.mode.v == 3);
   put_sw(this->sw_party_, this->l_party_, ok && st.party.known, st.party.v != 0);
   put_sw(this->sw_tx_, this->l_tx_, true, s.tx_enabled);  // follows the engine, incl. the automatic echo-mismatch off

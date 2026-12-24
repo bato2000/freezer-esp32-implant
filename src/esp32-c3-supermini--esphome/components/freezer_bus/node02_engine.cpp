@@ -27,7 +27,7 @@ constexpr size_t STATUS_COUNT = sizeof STATUS_LIST / sizeof STATUS_LIST[0];
 // Reading them ourselves gives a value right after start-up; otherwise the freezer only reports when its temperature
 // changes (event broadcast -> panel read -> slot 0x81).
 constexpr uint8_t ZONE1_LIST[][3] = {{0x0C, 0x14, 0x41}, {0x0C, 0x06, 0x41}, {0x0C, 0x07, 0x41}, {0x0C, 0x2B, 0x41},
-                                     {0x0C, 0x09, 0x21}, {0x0C, 0x31, 0x21}};
+                                     {0x0C, 0x09, 0x21}, {0x0C, 0x31, 0x21}, {0x0C, 0x00, 0x21}};
 constexpr size_t ZONE1_COUNT = sizeof ZONE1_LIST / sizeof ZONE1_LIST[0];
 constexpr uint32_t ZONE1_PERIOD_MS = 10000;
 
@@ -193,6 +193,9 @@ void Engine::handle_frame(const lb::Msg& m) {
         const lb::Rec& r = m.recs[i];
         if (r.grp == 0x0C && r.id == 0x14 && r.vlen && r.flag == 0x41) {  // flag 40 is the refrigerator's, not ours here
           set_opt(st_.freezer_temperature, true, tenths_of_degree(r));
+        } else if (r.grp == 0x0C && r.id == 0x00 && r.vlen && r.flag != 0x00) {
+          // operating mode per compartment: flag 21 = freezer (SuperFrost), flag 20 = refrigerator (SuperCool)
+          set_opt((r.flag & 0x01) ? st_.freezer_mode : st_.mode, true, r.value[r.vlen - 1]);
         } else if (r.grp == 0x0C && r.id == 0x09 && r.vlen && r.flag != 0x00) {
           // The panel asks for both compartments: flag 21 = freezer, flag 20 = refrigerator.
           set_opt((r.flag & 0x01) ? st_.freezer_door_alarm : st_.door_alarm, true, r.value[r.vlen - 1] != 0 ? 1 : 0);
@@ -315,6 +318,10 @@ void Engine::apply_zone1(const lb::Msg& m) {
     if (r.id == 0x14) set_opt(st_.freezer_temperature, true, tenths_of_degree(r));
     else if (r.id == 0x09) set_opt(st_.freezer_door_alarm, true, r.value[r.vlen - 1] != 0 ? 1 : 0);
     else if (r.id == 0x31) set_opt(st_.freezer_door, true, r.value[r.vlen - 1] != 0);  // door switch, freezer flag
+    else if (r.id == 0x00) {
+      set_opt(st_.freezer_mode, true, r.value[r.vlen - 1]);  // 1 normal, 4 SuperFrost
+      check_confirm(r);
+    }
     else if (r.id == 0x06) {
       set_opt(st_.freezer_setpoint, true, (int8_t)r.value[r.vlen - 1]);  // 00 <int8 degC>, like the refrigerator's
       check_confirm(r);
@@ -423,7 +430,7 @@ void Engine::reset_session() {
   net_step_ = N_STATE3;
   read_due_ = false;
   read_ever_ = false;
-  Opt* all[] = {&st_.mode, &st_.party, &st_.setpoint, &st_.freezer_setpoint, &st_.temperature, &st_.temperature_tenths, &st_.freezer_door_alarm,
+  Opt* all[] = {&st_.mode, &st_.freezer_mode, &st_.party, &st_.setpoint, &st_.freezer_setpoint, &st_.temperature, &st_.temperature_tenths, &st_.freezer_door_alarm,
                 &st_.freezer_temperature,
                 &st_.door_open, &st_.refrigerator_door, &st_.freezer_door,
                 &st_.door_alarm, &st_.power_fail_alarm, &st_.power_fail_temp};
@@ -441,7 +448,8 @@ Result Engine::queue_write(const UserWrite& w) {
 }
 
 Result Engine::request_superfrost(bool on) {
-  return queue_write(UserWrite{WriteParam::SuperFrost, 0x0C, 0x00, 0x20, on ? 0x04u : 0x01u, on ? 1 : 0, on ? 4 : 1});
+  // Freezer compartment: the panel writes SuperFrost as 0C/00 flag 21 (SuperCool is flag 20).
+  return queue_write(UserWrite{WriteParam::SuperFrost, 0x0C, 0x00, 0x21, on ? 0x04u : 0x01u, on ? 1 : 0, on ? 4 : 1});
 }
 
 Result Engine::request_supercool(bool on) {
@@ -498,9 +506,9 @@ bool Engine::take_write_result(WriteResult& out) {
 void Engine::check_confirm(const lb::Rec& r) {
   if (!confirm_.active || !confirm_.read_sent) return;
   if (r.grp != confirm_.w.grp || r.id != confirm_.w.id) return;
-  if (r.grp == 0x0C && r.id == 0x06 && ((r.flag ^ confirm_.w.flag) & 0x01)) return;  // other compartment's set-point
+  if (r.grp == 0x0C && (r.id == 0x06 || r.id == 0x00) && ((r.flag ^ confirm_.w.flag) & 0x01)) return;  // other compartment
   const Opt* o = nullptr;
-  if (r.grp == 0x0C && r.id == 0x00) o = &st_.mode;
+  if (r.grp == 0x0C && r.id == 0x00) o = (r.flag & 0x01) ? &st_.freezer_mode : &st_.mode;
   else if (r.grp == 0x08 && r.id == 0x02) o = &st_.party;
   else if (r.grp == 0x0C && r.id == 0x06) o = (r.flag & 0x01) ? &st_.freezer_setpoint : &st_.setpoint;
   if (!o) return;

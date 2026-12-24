@@ -75,7 +75,8 @@ struct Opt {
 };
 
 struct State {
-  Opt mode;               // 0C/00 raw: 1 normal, 3 SuperCool, 4 SuperFrost
+  Opt mode;               // 0C/00 flag 20 (refrigerator) raw: 1 normal, 3 SuperCool
+  Opt freezer_mode;       // 0C/00 flag 21 (freezer) raw: 1 normal, 4 SuperFrost
   Opt party;              // 08/02: 1 on, 0 off
   Opt setpoint;           // 0C/06 degC (flag 40: refrigerator)
   Opt freezer_setpoint;   // 0C/06 flag 41, degC (freezer compartment)
@@ -96,7 +97,7 @@ struct State {
   char revision[16] = {0};         // 3C/05-06 [hyp]
   char serial[16] = {0};           // 3C/07-09 [?]
   char part_number[20] = {0};      // 3C/0A-0C [hyp]
-  bool is_superfrost() const { return mode.known && mode.v == 4; }
+  bool is_superfrost() const { return freezer_mode.known && freezer_mode.v == 4; }
   bool is_supercool() const { return mode.known && mode.v == 3; }
 };
 
