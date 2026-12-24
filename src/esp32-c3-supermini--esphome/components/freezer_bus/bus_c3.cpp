@@ -370,6 +370,10 @@ void BusC3::drain_commands() {
         e.param = n02::WriteParam::PowerCool;
         r = this->engine_.request_powercool(c.value != 0);
         break;
+      case CmdType::ESaver:
+        e.param = n02::WriteParam::ESaver;
+        r = this->engine_.request_esaver(c.value != 0);
+        break;
       case CmdType::Party:
         e.param = n02::WriteParam::Party;
         r = this->engine_.request_party(c.value != 0);

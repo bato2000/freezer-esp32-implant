@@ -374,6 +374,25 @@ void test_powercool_write_bodies() {
   send_and_expect(*B, "FF 02 24 01 04 0C 15 20 00 4A 81");
 }
 
+void test_esaver_write_bodies_and_slot81_read() {
+  B->to_running();
+  settle(*B, 1, 0, -18);
+  TEST_ASSERT_EQUAL((int)Result::Accepted, (int)B->e.request_esaver(true));
+  send_and_expect(*B, "FF 02 24 01 04 08 02 20 01 69 9D");
+  // what the panel reads on slot 81 after an E-Saver change: 08/02 = 1; party is 2
+  const uint8_t p[] = {0x08, 0x02, 0x20, 0x01};
+  uint8_t f[lb::MAX_FRAME];
+  size_t n = reply13(0x81, p, sizeof p, f);
+  B->frame(f, n);
+  TEST_ASSERT_TRUE(B->e.state().is_esaver());
+  TEST_ASSERT_FALSE(B->e.state().is_party());
+  const uint8_t q[] = {0x08, 0x02, 0x20, 0x02};
+  n = reply13(0x81, q, sizeof q, f);
+  B->frame(f, n);
+  TEST_ASSERT_TRUE(B->e.state().is_party());
+  TEST_ASSERT_FALSE(B->e.state().is_esaver());
+}
+
 void test_powercool_read_from_zone1_and_slot81() {
   B->to_running();
   const uint8_t z[] = {0x0C, 0x14, 0x41, 0xF0, 0xED, 0x0C, 0x06, 0x41, 0x00, 0xEE, 0x0C, 0x07, 0x41, 0x00, 0xEC,
@@ -875,6 +894,7 @@ int main() {
   RUN_TEST(test_supercool_write_body);
   RUN_TEST(test_powercool_write_bodies);
   RUN_TEST(test_powercool_read_from_zone1_and_slot81);
+  RUN_TEST(test_esaver_write_bodies_and_slot81_read);
   RUN_TEST(test_write_missed_slot_stays_queued);
   RUN_TEST(test_write_confirmed_after_event_and_readback);
   RUN_TEST(test_freezer_mode_is_read_from_zone1_and_slot81);

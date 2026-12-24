@@ -199,6 +199,8 @@ void Engine::handle_frame(const lb::Msg& m) {
         } else if (r.grp == 0x0C && r.id == 0x00 && r.vlen && r.flag != 0x00) {
           // operating mode per compartment: flag 21 = freezer (SuperFrost), flag 20 = refrigerator (SuperCool)
           set_opt((r.flag & 0x01) ? st_.freezer_mode : st_.mode, true, r.value[r.vlen - 1]);
+        } else if (r.grp == 0x08 && r.id == 0x02 && r.vlen && r.flag != 0x00) {
+          set_opt(st_.party, true, r.value[r.vlen - 1]);  // the panel reads it after an E-Saver / party change
         } else if (r.grp == 0x0C && r.id == 0x15 && r.vlen && r.flag != 0x00) {
           set_opt(st_.powercool, true, r.value[r.vlen - 1]);  // the panel reads it after a PowerCool change
         } else if (r.grp == 0x0C && r.id == 0x09 && r.vlen && r.flag != 0x00) {
@@ -288,7 +290,7 @@ bool Engine::apply_param(const lb::Rec& r) {
       default: break;
     }
   } else if (r.grp == 0x08 && r.id == 0x02) {
-    o = &st_.party; kind = Bool;
+    o = &st_.party; kind = Raw;  // 0 off, 1 E-Saver, 2 party
   }
   if (!o) return false;
   if (r.flag == 0x00 || r.vlen == 0) {  // "not available"
@@ -471,7 +473,12 @@ Result Engine::request_powercool(bool on) {
 }
 
 Result Engine::request_party(bool on) {
-  return queue_write(UserWrite{WriteParam::Party, 0x08, 0x02, 0x20, on ? 0x02u : 0x00u, on ? 1 : 0, on ? 1 : 0});
+  return queue_write(UserWrite{WriteParam::Party, 0x08, 0x02, 0x20, on ? 0x02u : 0x00u, on ? 1 : 0, on ? 2 : 0});
+}
+
+Result Engine::request_esaver(bool on) {
+  // E-Saver shares 08/02 with party: the panel writes 01 for E-Saver (the freezer then raises its set-point to -16), 00 off.
+  return queue_write(UserWrite{WriteParam::ESaver, 0x08, 0x02, 0x20, on ? 0x01u : 0x00u, on ? 1 : 0, on ? 1 : 0});
 }
 
 Result Engine::request_setpoint(int degc) {

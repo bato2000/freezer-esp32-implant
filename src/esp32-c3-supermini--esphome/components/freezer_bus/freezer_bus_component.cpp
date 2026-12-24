@@ -49,6 +49,7 @@ static const char *param_name(n02::WriteParam p) {
     case n02::WriteParam::SuperCool: return "SuperCool";
     case n02::WriteParam::PowerCool: return "PowerCool";
     case n02::WriteParam::Party: return "Party mode";
+    case n02::WriteParam::ESaver: return "E-Saver";
     case n02::WriteParam::Setpoint: return "Set-point";
     case n02::WriteParam::FreezerSetpoint: return "Freezer set-point";
   }
@@ -106,6 +107,7 @@ void FreezerBusComponent::dump_config() {
   LOG_SWITCH("  ", "SuperFrost", this->sw_superfrost_);
   LOG_SWITCH("  ", "SuperCool", this->sw_supercool_);
   LOG_SWITCH("  ", "PowerCool", this->sw_powercool_);
+  LOG_SWITCH("  ", "E-Saver", this->sw_esaver_);
   LOG_SWITCH("  ", "Party", this->sw_party_);
   LOG_SWITCH("  ", "Bus transmit", this->sw_tx_);
 #endif
@@ -160,6 +162,7 @@ void FreezerBusComponent::command_switch(SwitchKind kind, bool on) {
     case SwitchKind::SUPERFROST: c.type = CmdType::SuperFrost; what = "SuperFrost"; break;
     case SwitchKind::SUPERCOOL: c.type = CmdType::SuperCool; what = "SuperCool"; break;
     case SwitchKind::POWERCOOL: c.type = CmdType::PowerCool; what = "PowerCool"; break;
+    case SwitchKind::ESAVER: c.type = CmdType::ESaver; what = "E-Saver"; break;
     case SwitchKind::PARTY: c.type = CmdType::Party; what = "Party mode"; break;
     case SwitchKind::BUS_TRANSMIT: c.type = CmdType::TxEnable; what = "Bus transmit"; break;
   }
@@ -347,7 +350,7 @@ void FreezerBusComponent::log_changes_(const BusSnapshot &s, bool ok) {
   };
   static const Item items[] = {
       {"mode refrigerator (1 normal, 3 SuperCool)", &n02::State::mode},
-      {"mode freezer (1 normal, 4 SuperFrost)", &n02::State::freezer_mode}, {"PowerCool (0C/15: 0 off, 2 on)", &n02::State::powercool}, {"party", &n02::State::party},
+      {"mode freezer (1 normal, 4 SuperFrost)", &n02::State::freezer_mode}, {"PowerCool (0C/15: 0 off, 2 on)", &n02::State::powercool}, {"E-Saver / party (08/02: 0 off, 1 E-Saver, 2 party)", &n02::State::party},
       {"set-point", &n02::State::setpoint},                 {"temperature", &n02::State::temperature},
       {"freezer set-point", &n02::State::freezer_setpoint},
       {"freezer temperature", &n02::State::freezer_temperature},
@@ -463,7 +466,8 @@ void FreezerBusComponent::publish_(const BusSnapshot &s, bool force) {
   put_sw(this->sw_superfrost_, this->l_superfrost_, ok && st.freezer_mode.known, st.freezer_mode.v == 4);
   put_sw(this->sw_supercool_, this->l_supercool_, ok && st.mode.known, st.mode.v == 3);
   put_sw(this->sw_powercool_, this->l_powercool_, ok && st.powercool.known, st.powercool.v != 0);
-  put_sw(this->sw_party_, this->l_party_, ok && st.party.known, st.party.v != 0);
+  put_sw(this->sw_esaver_, this->l_esaver_, ok && st.party.known, st.party.v == 1);
+  put_sw(this->sw_party_, this->l_party_, ok && st.party.known, st.party.v == 2);
   put_sw(this->sw_tx_, this->l_tx_, true, s.tx_enabled);  // follows the engine, incl. the automatic echo-mismatch off
 #endif
 #ifdef USE_NUMBER

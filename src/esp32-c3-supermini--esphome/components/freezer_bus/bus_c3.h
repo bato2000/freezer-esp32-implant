@@ -50,7 +50,7 @@ struct BusSnapshot {
   char tx_off_reason[20] = {0};  // "", "operator", "echo mismatch"
 };
 
-enum class CmdType : uint8_t { SuperFrost, SuperCool, PowerCool, Party, Setpoint, TxEnable, Network, FreezerSetpoint };
+enum class CmdType : uint8_t { SuperFrost, SuperCool, PowerCool, Party, ESaver, Setpoint, TxEnable, Network, FreezerSetpoint };
 struct Cmd {
   CmdType type = CmdType::TxEnable;
   int value = 0;  // bool for SuperFrost/Party/TxEnable, degC for Setpoint/FreezerSetpoint

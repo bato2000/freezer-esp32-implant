@@ -197,6 +197,21 @@ void test_powercool_roundtrip() {
   TEST_ASSERT_FALSE(L->e.state().is_powercool());
 }
 
+void test_esaver_roundtrip() {
+  TEST_ASSERT_TRUE(L->run_until([] { return L->running(); }, 60000));
+  WriteResult r;
+  L->e.request_esaver(true);
+  TEST_ASSERT_TRUE(L->result(r));
+  TEST_ASSERT_EQUAL((int)WriteOutcome::Confirmed, (int)r.outcome);
+  TEST_ASSERT_EQUAL(1, L->m.find(0x08, 0x02, 0x20)->value);
+  TEST_ASSERT_TRUE(L->e.state().is_esaver());
+  TEST_ASSERT_FALSE(L->e.state().is_party());
+  L->e.request_esaver(false);
+  TEST_ASSERT_TRUE(L->result(r));
+  TEST_ASSERT_EQUAL((int)WriteOutcome::Confirmed, (int)r.outcome);
+  TEST_ASSERT_FALSE(L->e.state().is_esaver());
+}
+
 void test_superfrost_and_party_roundtrip() {
   TEST_ASSERT_TRUE(L->run_until([] { return L->running(); }, 60000));
   WriteResult r;
@@ -215,8 +230,10 @@ void test_superfrost_and_party_roundtrip() {
   L->e.request_party(true);
   TEST_ASSERT_TRUE(L->result(r));
   TEST_ASSERT_EQUAL((int)WriteOutcome::Confirmed, (int)r.outcome);
+  TEST_ASSERT_TRUE(L->e.state().is_party());
+  TEST_ASSERT_FALSE(L->e.state().is_esaver());
   TEST_ASSERT_EQUAL(2, L->m.find(0x08, 0x02, 0x20)->value);
-  TEST_ASSERT_EQUAL(1, L->e.state().party.v);
+  TEST_ASSERT_EQUAL(2, L->e.state().party.v);
   L->e.request_party(false);
   TEST_ASSERT_TRUE(L->result(r));
   TEST_ASSERT_EQUAL((int)WriteOutcome::Confirmed, (int)r.outcome);
@@ -365,6 +382,7 @@ int main() {
   RUN_TEST(test_superfrost_and_party_roundtrip);
   RUN_TEST(test_supercool_roundtrip);
   RUN_TEST(test_powercool_roundtrip);
+  RUN_TEST(test_esaver_roundtrip);
   RUN_TEST(test_event_triggers_reread_door_alarm);
   RUN_TEST(test_event_triggers_reread_temperature);
   RUN_TEST(test_power_failure_alarm);
