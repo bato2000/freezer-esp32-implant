@@ -99,7 +99,7 @@ refused. A refused or unconfirmed write logs a warning and re-publishes the free
 | `supercool` | switch (combi) | `0C/00` flag `20` (refrigerator mode: 3 = on, 1 = off) | write `0C/00 = 03` / `01` with flag `20`, as the panel does |
 | `powercool` | switch (combi) | `0C/15` flag `20` (2 = on, 0 = off) | write `0C/15 = 02` / `00`; read in the zone-1 poll and on slot 81. The panel's off write came with the door-closed push, so closing the door may end PowerCool (one capture) |
 | `esaver` | switch (combi) | `08/02` = 1 | write `08/02 = 01` / `00`; the freezer raises its set-point to -16 degC while it is on. Shares the register with `party` |
-| `party` | switch | `08/02` = 2 (0 = off) | write `08/02 = 02` / `00`; the freezer then switches SuperFrost and SuperCool on |
+| `party` | switch | `08/02` = 2 (0 = off) | write `08/02 = 02` / `00`; the freezer then switches SuperFrost, SuperCool and PowerCool on. Switching party off restores what was active before it (e.g. E-Saver), so the read-back after an off write can be `01` |
 | `holiday` | switch (combi) | `08/02` = 3 | write `08/02 = 03` / `00`; the refrigerator's set-point goes to 15 degC while it is on (the freezer keeps running). Shares the register with `party` and `esaver` |
 | `bus_transmit` | switch (config) | engine `tx_enabled` | on at every boot; turns off by itself on an echo mismatch; not restored |
 | `setpoint` | select (dropdown, one option per degC from `setpoint_min` to `setpoint_max`, default `-28 °C` .. `-15 °C`) | `0C/06` low byte | write `0C/06`; unknown if the appliance reports a value outside the options; alternative: `number:` platform `setpoint` (box, same range, step 1); range beyond the verified -18..-16 is the owner's choice |
