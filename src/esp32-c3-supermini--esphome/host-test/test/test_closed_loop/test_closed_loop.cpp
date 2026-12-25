@@ -212,6 +212,22 @@ void test_esaver_roundtrip() {
   TEST_ASSERT_FALSE(L->e.state().is_esaver());
 }
 
+void test_holiday_roundtrip() {
+  TEST_ASSERT_TRUE(L->run_until([] { return L->running(); }, 60000));
+  WriteResult r;
+  L->e.request_holiday(true);
+  TEST_ASSERT_TRUE(L->result(r));
+  TEST_ASSERT_EQUAL((int)WriteOutcome::Confirmed, (int)r.outcome);
+  TEST_ASSERT_EQUAL(3, L->m.find(0x08, 0x02, 0x20)->value);
+  TEST_ASSERT_TRUE(L->e.state().is_holiday());
+  TEST_ASSERT_FALSE(L->e.state().is_party());
+  TEST_ASSERT_FALSE(L->e.state().is_esaver());
+  L->e.request_holiday(false);
+  TEST_ASSERT_TRUE(L->result(r));
+  TEST_ASSERT_EQUAL((int)WriteOutcome::Confirmed, (int)r.outcome);
+  TEST_ASSERT_FALSE(L->e.state().is_holiday());
+}
+
 void test_superfrost_and_party_roundtrip() {
   TEST_ASSERT_TRUE(L->run_until([] { return L->running(); }, 60000));
   WriteResult r;
@@ -383,6 +399,7 @@ int main() {
   RUN_TEST(test_supercool_roundtrip);
   RUN_TEST(test_powercool_roundtrip);
   RUN_TEST(test_esaver_roundtrip);
+  RUN_TEST(test_holiday_roundtrip);
   RUN_TEST(test_event_triggers_reread_door_alarm);
   RUN_TEST(test_event_triggers_reread_temperature);
   RUN_TEST(test_power_failure_alarm);

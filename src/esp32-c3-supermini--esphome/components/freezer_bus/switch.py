@@ -15,6 +15,7 @@ CONF_SUPERCOOL = "supercool"
 CONF_POWERCOOL = "powercool"
 CONF_ESAVER = "esaver"
 CONF_PARTY = "party"
+CONF_HOLIDAY = "holiday"
 CONF_BUS_TRANSMIT = "bus_transmit"
 
 FreezerSwitch = freezer_bus_ns.class_("FreezerSwitch", switch.Switch)
@@ -26,6 +27,7 @@ KINDS = {
     CONF_POWERCOOL: "POWERCOOL",
     CONF_ESAVER: "ESAVER",
     CONF_PARTY: "PARTY",
+    CONF_HOLIDAY: "HOLIDAY",
     CONF_BUS_TRANSMIT: "BUS_TRANSMIT",
 }
 
@@ -44,6 +46,7 @@ CONFIG_SCHEMA = FREEZER_BUS_CHILD_SCHEMA.extend(
         cv.Optional(CONF_POWERCOOL): _schema(icon="mdi:fan"),
         cv.Optional(CONF_ESAVER): _schema(icon="mdi:leaf"),
         cv.Optional(CONF_PARTY): _schema(icon="mdi:glass-tulip"),
+        cv.Optional(CONF_HOLIDAY): _schema(icon="mdi:palm-tree"),
         cv.Optional(CONF_BUS_TRANSMIT): _schema(
             icon="mdi:transmission-tower", entity_category=ENTITY_CATEGORY_CONFIG
         ),

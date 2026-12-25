@@ -70,6 +70,9 @@ switch:
     party:             # 08/02 = 02 / 00 (switches SuperFrost and SuperCool on)
       name: "Party"
       icon: mdi:glass-tulip
+    holiday:           # combi: "Holiday" on the display, 08/02 = 03 / 00 (the refrigerator goes to 15 degC, the freezer keeps running)
+      name: "Holiday"
+      icon: mdi:palm-tree
     bus_transmit:
       name: "Bus transmit"
 

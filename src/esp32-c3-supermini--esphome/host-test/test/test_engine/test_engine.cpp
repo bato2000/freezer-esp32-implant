@@ -393,6 +393,44 @@ void test_esaver_write_bodies_and_slot81_read() {
   TEST_ASSERT_FALSE(B->e.state().is_esaver());
 }
 
+// Holiday: 08/02 = 3 (the panel's write is FF 0B 24 01 04 08 02 20 03 22 E4); off is 00. While it is on the refrigerator's
+// mode reads 5, its set-point 15 and 0C/15 reads 1, which is not PowerCool.
+void test_holiday_write_bodies_and_slot81_read() {
+  B->to_running();
+  settle(*B, 1, 0, -18);
+  TEST_ASSERT_EQUAL((int)Result::Accepted, (int)B->e.request_holiday(true));
+  send_and_expect(*B, "FF 02 24 01 04 08 02 20 03 2B BD");
+  B->advance(100000);  // let the unconfirmed write time out
+  settle(*B, 1, 0, -18);
+  TEST_ASSERT_EQUAL((int)Result::Accepted, (int)B->e.request_holiday(false));
+  send_and_expect(*B, "FF 02 24 01 04 08 02 20 00 48 8D");
+  const uint8_t p[] = {0x08, 0x02, 0x20, 0x03};
+  uint8_t f[lb::MAX_FRAME];
+  size_t n = reply13(0x81, p, sizeof p, f);
+  B->frame(f, n);
+  TEST_ASSERT_TRUE(B->e.state().is_holiday());
+  TEST_ASSERT_FALSE(B->e.state().is_party());
+  TEST_ASSERT_FALSE(B->e.state().is_esaver());
+  const uint8_t q[] = {0x08, 0x02, 0x20, 0x02};
+  n = reply13(0x81, q, sizeof q, f);
+  B->frame(f, n);
+  TEST_ASSERT_TRUE(B->e.state().is_party());
+  TEST_ASSERT_FALSE(B->e.state().is_holiday());
+}
+
+// With Holiday on, 0C/15 reads 1 (captured on the real appliance): that is not PowerCool, only bit 1 (value 2) is.
+void test_powercool_value_one_is_not_powercool() {
+  B->to_running();
+  const uint8_t z[] = {0x0C, 0x14, 0x41, 0xF0, 0xED, 0x0C, 0x06, 0x41, 0x00, 0xEE, 0x0C, 0x07, 0x41, 0x00, 0xEC,
+                       0x0C, 0x2B, 0x41, 0x00, 0x00, 0x0C, 0x09, 0x21, 0x00, 0x0C, 0x31, 0x21, 0x00,
+                       0x0C, 0x00, 0x21, 0x01, 0x0C, 0x15, 0x20, 0x01};
+  uint8_t f[lb::MAX_FRAME];
+  size_t n = reply13(0x82, z, sizeof z, f);
+  B->frame(f, n);
+  TEST_ASSERT_TRUE(B->e.state().powercool.known);
+  TEST_ASSERT_FALSE(B->e.state().is_powercool());
+}
+
 void test_powercool_read_from_zone1_and_slot81() {
   B->to_running();
   const uint8_t z[] = {0x0C, 0x14, 0x41, 0xF0, 0xED, 0x0C, 0x06, 0x41, 0x00, 0xEE, 0x0C, 0x07, 0x41, 0x00, 0xEC,
@@ -894,6 +932,8 @@ int main() {
   RUN_TEST(test_supercool_write_body);
   RUN_TEST(test_powercool_write_bodies);
   RUN_TEST(test_powercool_read_from_zone1_and_slot81);
+  RUN_TEST(test_powercool_value_one_is_not_powercool);
+  RUN_TEST(test_holiday_write_bodies_and_slot81_read);
   RUN_TEST(test_esaver_write_bodies_and_slot81_read);
   RUN_TEST(test_write_missed_slot_stays_queued);
   RUN_TEST(test_write_confirmed_after_event_and_readback);

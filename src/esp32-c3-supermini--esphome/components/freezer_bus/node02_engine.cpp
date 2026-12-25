@@ -290,7 +290,7 @@ bool Engine::apply_param(const lb::Rec& r) {
       default: break;
     }
   } else if (r.grp == 0x08 && r.id == 0x02) {
-    o = &st_.party; kind = Raw;  // 0 off, 1 E-Saver, 2 party
+    o = &st_.party; kind = Raw;  // 0 off, 1 E-Saver, 2 party, 3 Holiday
   }
   if (!o) return false;
   if (r.flag == 0x00 || r.vlen == 0) {  // "not available"
@@ -474,6 +474,11 @@ Result Engine::request_powercool(bool on) {
 
 Result Engine::request_party(bool on) {
   return queue_write(UserWrite{WriteParam::Party, 0x08, 0x02, 0x20, on ? 0x02u : 0x00u, on ? 1 : 0, on ? 2 : 0});
+}
+
+Result Engine::request_holiday(bool on) {
+  // Holiday shares 08/02 with party and E-Saver: the panel writes 03 (the refrigerator set-point goes to 15 and its mode to 5), 00 off.
+  return queue_write(UserWrite{WriteParam::Holiday, 0x08, 0x02, 0x20, on ? 0x03u : 0x00u, on ? 1 : 0, on ? 3 : 0});
 }
 
 Result Engine::request_esaver(bool on) {

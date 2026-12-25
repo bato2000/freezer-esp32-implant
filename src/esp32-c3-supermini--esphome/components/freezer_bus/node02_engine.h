@@ -56,14 +56,14 @@ enum class Result : uint8_t {
   RefusedQueueFull
 };
 
-enum class WriteParam : uint8_t { SuperFrost, SuperCool, PowerCool, Party, ESaver, Setpoint, FreezerSetpoint };
+enum class WriteParam : uint8_t { SuperFrost, SuperCool, PowerCool, Party, ESaver, Holiday, Setpoint, FreezerSetpoint };
 // Confirmed: read-back equals the written value within 3 s. Unconfirmed: it did not (or no read-back arrived); the
 // state shows what was read back and the write is NOT resent. NotSent: the write never reached the bus (TX switched
 // off, bus died or the freezer restarted while it was still queued).
 enum class WriteOutcome : uint8_t { Confirmed, Unconfirmed, NotSent };
 struct WriteResult {
   WriteParam param;
-  int value;  // SuperFrost/Party: 1 = on, 0 = off; Setpoint: degC
+  int value;  // SuperFrost/Party/Holiday: 1 = on, 0 = off; Setpoint: degC
   WriteOutcome outcome;
 };
 
@@ -78,7 +78,7 @@ struct State {
   Opt mode;               // 0C/00 flag 20 (refrigerator) raw: 1 normal, 3 SuperCool
   Opt freezer_mode;       // 0C/00 flag 21 (freezer) raw: 1 normal, 4 SuperFrost
   Opt powercool;          // 0C/15 flag 20: 2 on, 0 off (the panel's PowerCool)
-  Opt party;              // 08/02 raw: 0 off, 1 E-Saver, 2 party
+  Opt party;              // 08/02 raw: 0 off, 1 E-Saver, 2 party, 3 Holiday
   Opt setpoint;           // 0C/06 degC (flag 40: refrigerator)
   Opt freezer_setpoint;   // 0C/06 flag 41, degC (freezer compartment)
   Opt temperature;         // 0C/14 degC from node-02 reply slot 0x82 (refrigerator)
@@ -102,7 +102,9 @@ struct State {
   bool is_supercool() const { return mode.known && mode.v == 3; }
   bool is_party() const { return party.known && party.v == 2; }
   bool is_esaver() const { return party.known && party.v == 1; }
-  bool is_powercool() const { return powercool.known && powercool.v != 0; }
+  bool is_holiday() const { return party.known && party.v == 3; }
+  // Bit 1 (value 2) is PowerCool. Holiday leaves 0C/15 at 1, which is not PowerCool.
+  bool is_powercool() const { return powercool.known && (powercool.v & 2) != 0; }
 };
 
 struct Counters {
@@ -139,6 +141,7 @@ class Engine {
   Result request_powercool(bool on);
   Result request_party(bool on);
   Result request_esaver(bool on);
+  Result request_holiday(bool on);
   Result request_freezer_setpoint(int degc);  // freezer_setpoint_min..max (default -26..-15), else RefusedRange
   Result request_setpoint(int degc);  // setpoint_min..setpoint_max inclusive (default -28..-15), else RefusedRange
   Result set_tx_enabled(bool on);     // false: nothing is answered and queued writes are dropped (NotSent). Always Accepted.
