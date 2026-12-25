@@ -69,6 +69,7 @@ switch:
       name: "E-Saver"
     party:             # 08/02 = 02 / 00 (switches SuperFrost and SuperCool on)
       name: "Party"
+      icon: mdi:glass-tulip
     bus_transmit:
       name: "Bus transmit"
 

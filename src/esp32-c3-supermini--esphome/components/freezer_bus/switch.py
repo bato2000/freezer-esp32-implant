@@ -43,7 +43,7 @@ CONFIG_SCHEMA = FREEZER_BUS_CHILD_SCHEMA.extend(
         cv.Optional(CONF_SUPERCOOL): _schema(icon="mdi:fridge-alert"),
         cv.Optional(CONF_POWERCOOL): _schema(icon="mdi:fan"),
         cv.Optional(CONF_ESAVER): _schema(icon="mdi:leaf"),
-        cv.Optional(CONF_PARTY): _schema(icon="mdi:party-popper"),
+        cv.Optional(CONF_PARTY): _schema(icon="mdi:glass-tulip"),
         cv.Optional(CONF_BUS_TRANSMIT): _schema(
             icon="mdi:transmission-tower", entity_category=ENTITY_CATEGORY_CONFIG
         ),
