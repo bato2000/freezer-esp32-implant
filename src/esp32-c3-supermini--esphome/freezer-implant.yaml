@@ -65,12 +65,12 @@ switch:
       name: "SuperCool"
     powercool:         # combi: 0C/15 flag 20 = 02 / 00
       name: "PowerCool"
-    esaver:            # combi: "E-Saver" on the display, 08/02 = 01 / 00 (the freezer raises its set-point to -16)
+    esaver:            # combi: "E-Saver" on the display, 08/02 = 01 / 00 (the refrigerator goes to 7 degC and the freezer to -16 degC)
       name: "E-Saver"
-    party:             # 08/02 = 02 / 00 (switches SuperFrost and SuperCool on)
+    party:             # 08/02 = 02 / 00 (switches SuperFrost, SuperCool and PowerCool on)
       name: "Party"
       icon: mdi:glass-tulip
-    holiday:           # combi: "Holiday" on the display, 08/02 = 03 / 00 (the refrigerator goes to 15 degC, the freezer keeps running)
+    holiday:           # combi: "Holiday" on the display, 08/02 = 03 / 00 (the refrigerator goes to 15 degC, the freezer keeps running: empty the refrigerator first)
       name: "Holiday"
       icon: mdi:palm-tree
     bus_transmit:

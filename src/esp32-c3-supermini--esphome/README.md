@@ -98,9 +98,9 @@ refused. A refused or unconfirmed write logs a warning and re-publishes the free
 | `superfrost` | switch | `0C/00` flag `21` (freezer mode: 4 = on, 1 = off) | write `0C/00 = 04` / `01` with flag `21`; read in the zone-1 poll and from the panel's slot-81 reads. On a combi the flag matters: flag `20` is the refrigerator's mode |
 | `supercool` | switch (combi) | `0C/00` flag `20` (refrigerator mode: 3 = on, 1 = off) | write `0C/00 = 03` / `01` with flag `20`, as the panel does |
 | `powercool` | switch (combi) | `0C/15` flag `20` (2 = on, 0 = off) | write `0C/15 = 02` / `00`; read in the zone-1 poll and on slot 81. The panel's off write came with the door-closed push, so closing the door may end PowerCool (one capture) |
-| `esaver` | switch (combi) | `08/02` = 1 | write `08/02 = 01` / `00`; the freezer raises its set-point to -16 degC while it is on. Shares the register with `party` |
+| `esaver` | switch (combi) | `08/02` = 1 | write `08/02 = 01` / `00`; while it is on the refrigerator's set-point goes to 7 degC and the freezer's to -16 degC (see *Modes*). Shares the register with `party` |
 | `party` | switch | `08/02` = 2 (0 = off) | write `08/02 = 02` / `00`; the freezer then switches SuperFrost, SuperCool and PowerCool on. Switching party off restores what was active before it (e.g. E-Saver), so the read-back after an off write can be `01` |
-| `holiday` | switch (combi) | `08/02` = 3 | write `08/02 = 03` / `00`; the refrigerator's set-point goes to 15 degC while it is on (the freezer keeps running). Shares the register with `party` and `esaver` |
+| `holiday` | switch (combi) | `08/02` = 3 | write `08/02 = 03` / `00`; the refrigerator's set-point goes to **15 degC** while it is on, so empty the refrigerator first (see *Modes*). Shares the register with `party` and `esaver` |
 | `bus_transmit` | switch (config) | engine `tx_enabled` | on at every boot; turns off by itself on an echo mismatch; not restored |
 | `setpoint` | select (dropdown, one option per degC from `setpoint_min` to `setpoint_max`, default `-28 °C` .. `-15 °C`) | `0C/06` low byte | write `0C/06`; unknown if the appliance reports a value outside the options; alternative: `number:` platform `setpoint` (box, same range, step 1); range beyond the verified -18..-16 is the owner's choice |
 | `freezer_setpoint` | select (one option per degC from `freezer_setpoint_min` to `freezer_setpoint_max`) | `0C/06` flag `41`, from our zone-1 read (every 10 s) and the panel's reads | write `0C/06` with flag `41`, read back with the zone-1 read; a combi's freezer compartment. The write with flag `41` follows the panel's read flags and was first tried on an ICSe 5103 |
@@ -121,6 +121,23 @@ refused. A refused or unconfirmed write logs a warning and re-publishes the free
 | `crc_errors` | sensor (diag) | engine | frames with a bad CRC |
 | `echo_mismatches` | sensor (diag) | driver | answers whose echo differed (transmit is switched off) |
 | `missed_slots` | sensor (diag) | driver | slot-02 windows not answered because the 600 us limit was reached |
+
+## Modes
+
+What each mode does on an ICSe 5103 (display names in quotes; behaviour from the owner's manual and from captures of the real appliance). The modes are independent switches in Home Assistant, but the appliance combines them, so one switch can change others.
+
+| Mode | What the appliance does | Ends by itself |
+|---|---|---|
+| SuperCool | Refrigerator compartment: more cooling power, lower temperature (louder, uses more energy) | after 18 h |
+| PowerCool | Refrigerator compartment: fan-assisted temperature layering, for a hot room or humid food (louder, uses more energy) | not stated in the manual |
+| SuperFrost | Freezer compartment: more freezing power, for freezing fresh food (louder, uses more energy) | after 56 to 72 h, depending on the amount of food |
+| "E-Saver" | Saves energy: the refrigerator's set-point goes to **7 degC** and the freezer's to **-16 degC**. SuperCool and SuperFrost are switched off while it is on | not stated in the manual |
+| "Party" | Switches **SuperCool, SuperFrost and PowerCool** on. Switching it off removes those changes and the appliance goes back to what was active before it (for example E-Saver) | after 24 h |
+| "Holiday" | For long absences: the refrigerator compartment (and EasyFresh) is cooled to only **15 degC**, to save energy and avoid smells and mould. The freezer keeps running at its set-point, and the refrigerator's own set-point setting is kept and applies again when Holiday is switched off. Party, SuperCool and PowerCool are switched off while it is on | not stated in the manual |
+
+**Holiday warning.** At 15 degC food in the refrigerator is **not kept safely**: the manual asks to empty the refrigerator compartment and EasyFresh before switching it on. While it is on, `Refrigerator set-point` in Home Assistant keeps showing the last valid value (15 is outside the 2..9 range of the dropdown) and the `temperature` sensor will rise towards 15 degC. Do not leave it on by accident: switch it off from Home Assistant or the display and the refrigerator cools back to its set-point.
+
+Interactions seen on the bus: Holiday, Party and E-Saver share one register (`08/02`), so only one of them is on at a time (the switches follow the appliance); with Holiday on, register `0C/15` reads 1, which is not PowerCool.
 
 ## Timing and its limits
 
