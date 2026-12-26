@@ -43,6 +43,15 @@ external_components:
       type: local
       path: components
     components: [freezer_bus]
+  # From the ESPHome dashboard of Home Assistant (no components folder next to the YAML): comment the local source
+  # above and use this one instead.
+  # - source:
+  #     type: git
+  #     url: https://github.com/bato2000/freezer-esp32-implant.git
+  #     ref: adaptacion-liebherr-icse5103   # or a tag, e.g. v1.0
+  #     path: src/esp32-c3-supermini--esphome/components
+  #   components: [freezer_bus]
+  #   refresh: 1d
 
 freezer_bus:
   id: bus
