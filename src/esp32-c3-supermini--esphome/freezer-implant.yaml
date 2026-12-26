@@ -50,6 +50,7 @@ freezer_bus:
   # reply_delay_us: 420      # first answer byte this long after the slot byte (250..600)
   # status_interval: 10s     # periodic read of the freezer state
   # network_writes: true     # write IP/SSID/MAC to the freezer like the original box (group 48)
+  # register_watch: true     # TEMPORARY-REGWATCH: read-only register log, delete when done (see TEMPORARY-REGWATCH.md)
   # Fridge-freezer combi (Liebherr ICSe 5103): `setpoint` is the refrigerator, `freezer_setpoint` the freezer.
   # For a freezer-only appliance remove these four lines and the combi entities marked below.
   setpoint_min: 2
