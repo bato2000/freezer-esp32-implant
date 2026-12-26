@@ -53,7 +53,11 @@ bool BusC3::route_pin() {
 
 bool BusC3::start() {
   this->cmd_q_ = xQueueCreate(8, sizeof(Cmd));
+#ifdef FREEZER_REGWATCH
+  this->evt_q_ = xQueueCreate(64, sizeof(BusEvent));  // TEMPORARY-REGWATCH: the first read of the watch list is 28 events
+#else
   this->evt_q_ = xQueueCreate(16, sizeof(BusEvent));
+#endif
   if (!this->cmd_q_ || !this->evt_q_) return false;
 
   uart_config_t cfg = {};
@@ -418,6 +422,18 @@ void BusC3::drain_write_results() {
     e.code = (uint8_t) w.outcome;
     this->push_event(e);
   }
+#ifdef FREEZER_REGWATCH
+  // TEMPORARY-REGWATCH
+  n02::Engine::WatchChange c;
+  while (this->engine_.take_watch_change(c)) {
+    BusEvent e;
+    e.kind = BusEvent::Kind::RegWatch;
+    e.wgrp = c.grp; e.wid = c.id; e.wflag = c.flag; e.wfirst = c.first; e.wolen = c.olen; e.wnlen = c.nlen;
+    memcpy(e.woldv, c.oldv, 4);
+    memcpy(e.wnewv, c.newv, 4);
+    this->push_event(e);
+  }
+#endif
 }
 
 // The engine's offered message always is the one of the LAST next_answer() call, so this must run after every engine

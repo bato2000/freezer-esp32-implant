@@ -41,6 +41,23 @@ int32_t tenths_of_degree(const lb::Rec& r) {
   return (raw * 10 + (raw >= 0 ? 128 : -128)) / 256;
 }
 
+#ifdef FREEZER_REGWATCH
+// TEMPORARY-REGWATCH: registers the panel (node 01) reads whose meaning is unknown, with the panel's own request flags.
+// We read them ourselves (read-only), 7 per request every 2.5 s, and the glue logs every change. The point is to compare
+// the changes with the compressor's on/off times (from the power sensor) and find a register that follows it.
+// REMOVE after the compressor investigation: grep -rn TEMPORARY-REGWATCH, see TEMPORARY-REGWATCH.md.
+constexpr uint8_t WATCH_LIST[][3] = {
+    {0x0C, 0x10, 0x20}, {0x0C, 0x10, 0x21}, {0x0C, 0x08, 0x20}, {0x0C, 0x08, 0x21}, {0x0C, 0x07, 0x40}, {0x0C, 0x2B, 0x40},
+    {0x0C, 0x2F, 0x41}, {0x0C, 0x2E, 0x41}, {0x0C, 0x0C, 0x41}, {0x0C, 0x0E, 0x41}, {0x0C, 0x30, 0x41}, {0x0C, 0x32, 0x20},
+    {0x0C, 0x34, 0x20}, {0x0C, 0x35, 0x20}, {0x0C, 0x50, 0x20}, {0x0C, 0x76, 0x20}, {0x0C, 0x20, 0x40}, {0x0C, 0x4F, 0x40},
+    {0x0C, 0x0B, 0x21}, {0x0C, 0x0D, 0x21}, {0x0C, 0x0F, 0x21}, {0x0C, 0x45, 0x21}, {0x0C, 0x46, 0x21}, {0x0C, 0x47, 0x21},
+    {0x0C, 0x49, 0x21}, {0x0C, 0x4B, 0x21}, {0x0C, 0x4C, 0x21}, {0x0C, 0x58, 0x21}};
+constexpr size_t WATCH_COUNT = sizeof WATCH_LIST / sizeof WATCH_LIST[0];
+constexpr size_t WATCH_CHUNK = 7;  // 7 x (3 + 2 bytes) stays within the 36-byte reply of the zone-1 read
+constexpr uint32_t WATCH_PERIOD_MS = 2500;
+static_assert(WATCH_COUNT <= 32, "WATCH_MAX in node02_engine.h");
+#endif
+
 #ifdef FREEZER_PROBE
 // Diagnostic sweep (build with -DFREEZER_PROBE): read-only requests for every id 00..FF of the groups below, 20 ids
 // per request, sent only in otherwise idle slots. The freezer answers unknown ids with flag 00; every other answer shows
@@ -216,6 +233,9 @@ void Engine::handle_frame(const lb::Msg& m) {
     else if (m.slot == SLOT_REPLY && m.dst == SLOT_REPLY && m.svc == 0x13 &&
              m.kind == lb::Kind::Values) {
       if (is_zone1_reply(m)) apply_zone1(m);
+#ifdef FREEZER_REGWATCH
+      else if (is_watch_reply(m)) apply_watch(m);  // TEMPORARY-REGWATCH
+#endif
       else apply_values(m);
     }
     else if (m.svc == 0x16) on_version(m);
@@ -528,6 +548,45 @@ bool Engine::take_write_result(WriteResult& out) {
   return true;
 }
 
+#ifdef FREEZER_REGWATCH
+// TEMPORARY-REGWATCH
+bool Engine::is_watch_reply(const lb::Msg& m) const {
+  if (!watch_sent_n_ || m.nrecs != watch_sent_n_) return false;
+  for (uint8_t i = 0; i < watch_sent_n_; i++)
+    if (m.recs[i].grp != WATCH_LIST[watch_sent_first_ + i][0] || m.recs[i].id != WATCH_LIST[watch_sent_first_ + i][1]) return false;
+  return true;
+}
+
+void Engine::apply_watch(const lb::Msg& m) {
+  for (uint8_t i = 0; i < watch_sent_n_; i++) {
+    const lb::Rec& r = m.recs[i];
+    if (r.vlen > 4) continue;
+    WatchVal& w = watch_val_[watch_sent_first_ + i];
+    if (w.seen && w.flag == r.flag && w.len == r.vlen && memcmp(w.v, r.value, r.vlen) == 0) continue;
+    WatchChange c{};
+    c.grp = r.grp; c.id = r.id; c.flag = r.flag;
+    c.first = !w.seen;
+    c.olen = w.seen ? w.len : 0;
+    c.nlen = r.vlen;
+    memcpy(c.oldv, w.v, sizeof c.oldv);
+    memcpy(c.newv, r.value, r.vlen);
+    if (wch_n_ >= sizeof wch_ / sizeof wch_[0]) { wch_h_ = (uint8_t)((wch_h_ + 1) % 32); wch_n_--; }
+    wch_[(wch_h_ + wch_n_++) % 32] = c;
+    w.seen = true; w.flag = r.flag; w.len = r.vlen;
+    memset(w.v, 0, sizeof w.v);
+    memcpy(w.v, r.value, r.vlen);
+  }
+}
+
+bool Engine::take_watch_change(WatchChange& out) {
+  if (!wch_n_) return false;
+  out = wch_[wch_h_];
+  wch_h_ = (uint8_t)((wch_h_ + 1) % 32);
+  wch_n_--;
+  return true;
+}
+#endif
+
 void Engine::check_confirm(const lb::Rec& r) {
   if (!confirm_.active || !confirm_.read_sent) return;
   if (r.grp != confirm_.w.grp || r.id != confirm_.w.id) return;
@@ -690,6 +749,24 @@ size_t Engine::build_answer() {
     if (n) { inflight_ = Inflight::Zone1; return ans_len_ = n; }
   }
 
+#ifdef FREEZER_REGWATCH
+  // TEMPORARY-REGWATCH
+  if (phase_ == Phase::Running && await_ == Await::None && !confirm_.active &&
+      now_ - last_watch_ >= ms_to_us(WATCH_PERIOD_MS)) {
+    uint8_t wrecs[WATCH_CHUNK][3];
+    const size_t first = watch_next_;
+    size_t cnt = 0;
+    for (; cnt < WATCH_CHUNK && first + cnt < WATCH_COUNT; cnt++) memcpy(wrecs[cnt], WATCH_LIST[first + cnt], 3);
+    n = lb::build_read_request(wrecs, cnt, o, cap);
+    if (n) {
+      watch_sent_first_ = (uint8_t)first;
+      watch_sent_n_ = (uint8_t)cnt;
+      inflight_ = Inflight::Watch;
+      return ans_len_ = n;
+    }
+  }
+#endif
+
 #ifdef FREEZER_PROBE
   if (phase_ == Phase::Running && await_ == Await::None && now_ - last_probe_ >= ms_to_us(PROBE_PERIOD_MS)) {
     uint8_t precs[PROBE_CHUNK][3];
@@ -778,6 +855,12 @@ void Engine::commit() {
     case Inflight::Probe:
       last_probe_ = now_;
       probe_page_ = (uint16_t)((probe_page_ + 1) % PROBE_PAGES);
+      break;
+#endif
+#ifdef FREEZER_REGWATCH
+    case Inflight::Watch:  // TEMPORARY-REGWATCH
+      last_watch_ = now_;
+      watch_next_ = (uint8_t)(watch_sent_first_ + watch_sent_n_ >= WATCH_COUNT ? 0 : watch_sent_first_ + watch_sent_n_);
       break;
 #endif
     case Inflight::Zone1:

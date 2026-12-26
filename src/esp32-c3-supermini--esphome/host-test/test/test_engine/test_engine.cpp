@@ -100,6 +100,51 @@ void test_startup_versions_ident_status_in_order() {
   TEST_ASSERT_EQUAL_HEX8(0x0C, m.recs[2].id);
 }
 
+#ifdef FREEZER_REGWATCH
+// TEMPORARY-REGWATCH: the read-only watch requests the unnamed registers and reports first values and changes.
+// REMOVE after the compressor investigation (grep -rn TEMPORARY-REGWATCH).
+static void watch_reply(Bus& b, uint8_t v10, uint8_t v2b) {
+  const uint8_t p[] = {0x0C, 0x10, 0x20, v10, 0x0C, 0x10, 0x21, 0x00, 0x0C, 0x08, 0x20, 0x00, 0x0C, 0x08, 0x21, 0x00,
+                       0x0C, 0x07, 0x40, 0x00, 0xEC, 0x0C, 0x2B, 0x40, 0x00, v2b, 0x0C, 0x2F, 0x41, 0x90, 0xFF};
+  uint8_t f[lb::MAX_FRAME];
+  size_t n = reply13(0x82, p, sizeof p, f);
+  b.frame(f, n);
+}
+
+void test_regwatch_reads_and_logs_changes() {
+  B->to_running();
+  bool found = false;
+  for (int i = 0; i < 60 && !found; i++) {
+    B->advance(600);
+    B->slot02();
+    lb::Msg m;
+    uint8_t f[lb::MAX_FRAME];
+    f[0] = 2; memcpy(f + 1, B->last, B->last_n);
+    if (lb::decode(f, B->last_n + 1, m) == lb::Status::Ok && m.nrecs == 7 && m.recs[0].grp == 0x0C && m.recs[0].id == 0x10 &&
+        m.recs[0].flag == 0x20) {
+      TEST_ASSERT_EQUAL_HEX8(0x03, B->last[2]);  // service 03: a read, never a write
+      found = true;
+    }
+  }
+  TEST_ASSERT_TRUE(found);
+  watch_reply(*B, 0x01, 0x00);
+  n02::Engine::WatchChange c;
+  int firsts = 0;
+  while (B->e.take_watch_change(c)) { TEST_ASSERT_TRUE(c.first); firsts++; }
+  TEST_ASSERT_EQUAL(7, firsts);
+  // the next chunk is requested later; replay the same chunk by hand with one changed value: only that one is reported
+  watch_reply(*B, 0x01, 0x00);
+  TEST_ASSERT_FALSE(B->e.take_watch_change(c));
+  watch_reply(*B, 0x02, 0x00);
+  TEST_ASSERT_TRUE(B->e.take_watch_change(c));
+  TEST_ASSERT_FALSE(c.first);
+  TEST_ASSERT_EQUAL_HEX8(0x10, c.id);
+  TEST_ASSERT_EQUAL_HEX8(0x01, c.oldv[0]);
+  TEST_ASSERT_EQUAL_HEX8(0x02, c.newv[0]);
+  TEST_ASSERT_FALSE(B->e.take_watch_change(c));
+}
+#endif
+
 void test_node01_absent_does_not_block_and_is_unknown() {
   B->handshake();
   TEST_ASSERT_TRUE(B->run_until(Phase::Running));
@@ -934,6 +979,9 @@ int main() {
   RUN_TEST(test_powercool_read_from_zone1_and_slot81);
   RUN_TEST(test_powercool_value_one_is_not_powercool);
   RUN_TEST(test_holiday_write_bodies_and_slot81_read);
+#ifdef FREEZER_REGWATCH
+  RUN_TEST(test_regwatch_reads_and_logs_changes);  // TEMPORARY-REGWATCH
+#endif
   RUN_TEST(test_esaver_write_bodies_and_slot81_read);
   RUN_TEST(test_write_missed_slot_stays_queued);
   RUN_TEST(test_write_confirmed_after_event_and_readback);

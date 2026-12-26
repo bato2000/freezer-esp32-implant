@@ -24,6 +24,7 @@ CONF_SETPOINT_MIN = "setpoint_min"
 CONF_SETPOINT_MAX = "setpoint_max"
 CONF_FREEZER_SETPOINT_MIN = "freezer_setpoint_min"
 CONF_FREEZER_SETPOINT_MAX = "freezer_setpoint_max"
+CONF_REGISTER_WATCH = "register_watch"  # TEMPORARY-REGWATCH
 
 # ESP32-C3 pins that must not carry the bus
 FORBIDDEN_PINS_C3 = {
@@ -117,6 +118,9 @@ CONFIG_SCHEMA = cv.All(
                 CONF_STATUS_INTERVAL, default="10s"
             ): cv.positive_time_period_milliseconds,
             cv.Optional(CONF_NETWORK_WRITES, default=True): cv.boolean,
+            # TEMPORARY-REGWATCH: read-only log of changes of registers with an unknown meaning (compressor search).
+            # Remove after the investigation: see TEMPORARY-REGWATCH.md.
+            cv.Optional(CONF_REGISTER_WATCH, default=False): cv.boolean,
             # accepted set-point range (0C/06, whole degC): the default is a freezer's; a fridge reports e.g. +4
             cv.Optional(CONF_SETPOINT_MIN, default=-28): cv.int_range(min=-40, max=20),
             cv.Optional(CONF_SETPOINT_MAX, default=-15): cv.int_range(min=-40, max=20),
@@ -141,6 +145,8 @@ async def to_code(config):
     cg.add(var.set_reply_delay_us(config[CONF_REPLY_DELAY_US]))
     cg.add(var.set_status_interval_ms(config[CONF_STATUS_INTERVAL]))
     cg.add(var.set_network_writes(config[CONF_NETWORK_WRITES]))
+    if config[CONF_REGISTER_WATCH]:  # TEMPORARY-REGWATCH
+        cg.add_build_flag("-DFREEZER_REGWATCH")
     cg.add(var.set_setpoint_range(config[CONF_SETPOINT_MIN], config[CONF_SETPOINT_MAX]))
     cg.add(
         var.set_freezer_setpoint_range(

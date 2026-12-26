@@ -291,6 +291,16 @@ void FreezerBusComponent::handle_events_() {
         this->request_republish_();
         break;
       }
+#ifdef FREEZER_REGWATCH
+      case BusEvent::Kind::RegWatch: {  // TEMPORARY-REGWATCH
+        char nw[16] = "", ol[16] = "";
+        for (uint8_t k = 0; k < e.wnlen && k < 4; k++) snprintf(nw + 3 * k, 4, "%02X ", e.wnewv[k]);
+        for (uint8_t k = 0; k < e.wolen && k < 4; k++) snprintf(ol + 3 * k, 4, "%02X ", e.woldv[k]);
+        if (e.wfirst) ESP_LOGI(TAG, "regwatch %02X/%02X f%02X first: %s", e.wgrp, e.wid, e.wflag, nw);
+        else ESP_LOGI(TAG, "regwatch %02X/%02X f%02X: %s-> %s", e.wgrp, e.wid, e.wflag, ol, nw);
+        break;
+      }
+#endif
       case BusEvent::Kind::EchoMismatch: {
         static const char *const why[] = {"byte differs", "echo incomplete / missing", "extra bytes after the answer",
                                           "framing error"};

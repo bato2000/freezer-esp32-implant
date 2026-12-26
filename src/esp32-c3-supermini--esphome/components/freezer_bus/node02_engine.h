@@ -166,10 +166,26 @@ class Engine {
   uint32_t change_counter() const { return change_; }
   // Pops the oldest unread write result (ring of 4; the oldest is dropped if never read). False if none.
   bool take_write_result(WriteResult& out);
+#ifdef FREEZER_REGWATCH
+  // TEMPORARY-REGWATCH: read-only watch of registers with an unknown meaning, to find out whether one of them follows
+  // the compressor. A change (or the first value) of a watched register. REMOVE after the compressor investigation:
+  // grep -rn TEMPORARY-REGWATCH and see TEMPORARY-REGWATCH.md.
+  struct WatchChange {
+    uint8_t grp, id, flag;
+    bool first;  // first value seen since boot (olen = 0)
+    uint8_t olen, nlen;
+    uint8_t oldv[4], newv[4];
+  };
+  bool take_watch_change(WatchChange& out);  // oldest unread change (ring of 32); false if none
+#endif
   uint64_t now_us() const { return now_; }
 
  private:
-  enum class Inflight : uint8_t { None, Hello, Ack, Table, UserWrite, Version, Node01, Ident, Status, NetState, NetText, NetMac, Probe, Zone1, Idle };
+  enum class Inflight : uint8_t { None, Hello, Ack, Table, UserWrite, Version, Node01, Ident, Status, NetState, NetText, NetMac, Probe, Zone1, Idle
+#ifdef FREEZER_REGWATCH
+    , Watch  // TEMPORARY-REGWATCH
+#endif
+  };
   enum class Await : uint8_t { None, Version, Ident, Status };
   enum class Hq : uint8_t { Hello, Ack, Table };
   enum : uint8_t { SU_VER, SU_N01, SU_ID0, SU_ID1, SU_ID2, SU_ID3, SU_STATUS, SU_END };
@@ -196,6 +212,10 @@ class Engine {
   bool is_zone1_reply(const lb::Msg& m);
   void apply_zone1(const lb::Msg& m);
   void on_event_block(const lb::Msg& m);
+#ifdef FREEZER_REGWATCH
+  bool is_watch_reply(const lb::Msg& m) const;  // TEMPORARY-REGWATCH
+  void apply_watch(const lb::Msg& m);           // TEMPORARY-REGWATCH
+#endif
   void on_version(const lb::Msg& m);
   void check_confirm(const lb::Rec& r);
   void finish_confirm(WriteOutcome o);
@@ -264,6 +284,16 @@ class Engine {
   uint64_t last_zone1_ = 0;   // time of the last freezer-compartment read
   uint64_t last_probe_ = 0;   // FREEZER_PROBE: time of the last probe read
   uint16_t probe_page_ = 0;   // FREEZER_PROBE: next page of the register sweep
+#ifdef FREEZER_REGWATCH
+  // TEMPORARY-REGWATCH
+  static constexpr size_t WATCH_MAX = 32;
+  struct WatchVal { bool seen = false; uint8_t flag = 0, len = 0; uint8_t v[4] = {0}; };
+  uint64_t last_watch_ = 0;
+  uint8_t watch_next_ = 0, watch_sent_first_ = 0, watch_sent_n_ = 0;
+  WatchVal watch_val_[WATCH_MAX];
+  WatchChange wch_[32];
+  uint8_t wch_h_ = 0, wch_n_ = 0;
+#endif
   bool read_ever_ = false;
 
   // user writes

@@ -61,13 +61,21 @@ struct Cmd {
 };
 
 struct BusEvent {
-  enum class Kind : uint8_t { Refusal, WriteResult, EchoMismatch } kind = Kind::Refusal;
+  enum class Kind : uint8_t { Refusal, WriteResult, EchoMismatch
+#ifdef FREEZER_REGWATCH
+    , RegWatch  // TEMPORARY-REGWATCH
+#endif
+  } kind = Kind::Refusal;
   n02::WriteParam param = n02::WriteParam::SuperFrost;
   int value = 0;
   uint8_t code = 0;  // Refusal: n02::Result, WriteResult: n02::WriteOutcome
   // EchoMismatch: index in the answer, expected and received byte (0xFFFF = none); reason 0 byte, 1 short, 2 extra, 3 frame error
   uint16_t idx = 0, expected = 0, got = 0;
   uint8_t reason = 0;
+#ifdef FREEZER_REGWATCH
+  // TEMPORARY-REGWATCH: a watched register's first value or change
+  uint8_t wgrp = 0, wid = 0, wflag = 0, wfirst = 0, wolen = 0, wnlen = 0, woldv[4] = {0}, wnewv[4] = {0};
+#endif
 };
 
 struct LogFrame {
