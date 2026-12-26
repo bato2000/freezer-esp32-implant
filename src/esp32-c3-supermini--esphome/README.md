@@ -89,6 +89,10 @@ optional. See `freezer-implant.yaml` for the full set.
 
 ## Entities
 
+How the device looks in Home Assistant (Liebherr ICSe 5103, controls, sensors and diagnostics):
+
+<img src="images/home-assistant-device.jpg" alt="Home Assistant device page of the freezer implant" width="320">
+
 Freezer entities follow the freezer's read-back (never the request). While the bus is not alive (no slot `02` for 2 s)
 or the start-up is not `running`, sensors are `NaN`, binary sensors and text sensors are unknown, and writes are
 refused. A refused or unconfirmed write logs a warning and re-publishes the freezer's actual value.
